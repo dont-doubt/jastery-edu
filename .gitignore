@@ -1,0 +1,6 @@
+/contracts/cache/
+/contracts/broadcast/
+/contracts/dependencies/
+
+.idea/
+.DS_Store

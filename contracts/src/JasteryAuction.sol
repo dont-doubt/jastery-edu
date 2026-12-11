@@ -14,6 +14,7 @@ contract JasteryAuction is ReentrancyGuard {
         uint256 winningBid;
         uint256 commitmentCount;
         uint256 revealCount;
+        uint256 winningCommitOrder;
         uint256 proceeds;
         bool finalized;
         bool nftClaimed;
@@ -114,9 +115,13 @@ contract JasteryAuction is ReentrancyGuard {
         bid.amount = amount;
         ++auction.revealCount;
 
-        if (amount > auction.winningBid) {
+        if (
+            amount > auction.winningBid
+                || (amount == auction.winningBid && bid.commitOrder < auction.winningCommitOrder)
+        ) {
             auction.winner = msg.sender;
             auction.winningBid = amount;
+            auction.winningCommitOrder = bid.commitOrder;
         }
 
         emit BidRevealed(auctionId, msg.sender, amount);

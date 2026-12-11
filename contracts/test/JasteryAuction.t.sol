@@ -100,6 +100,20 @@ contract JasteryAuctionTest is Test {
         assertEq(address(auction).balance, 0);
     }
 
+    function test_FirstCommitWinsTieEvenWhenRevealedLast() public {
+        _commit(alice, 0.5 ether, ALICE_SALT);
+        _commit(bob, 0.5 ether, BOB_SALT);
+
+        vm.warp(auction.getAuction(auctionId).biddingEndsAt);
+        _reveal(bob, 0.5 ether, BOB_SALT);
+        assertEq(auction.getAuction(auctionId).winner, bob);
+        _reveal(alice, 0.5 ether, ALICE_SALT);
+        _finalize();
+
+        assertEq(auction.getAuction(auctionId).winner, alice);
+        assertEq(auction.claimableEth(auctionId, bob), 0.5 ether);
+    }
+
     function test_UnrevealedBidAddsOnlyItsBondToSellerProceeds() public {
         uint256 bobBalance = bob.balance;
         _commit(alice, 0.5 ether, ALICE_SALT);

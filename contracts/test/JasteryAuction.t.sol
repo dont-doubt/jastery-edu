@@ -34,11 +34,106 @@ contract JasteryAuctionTest is Test {
         (tokenId, auctionId) = _createAuction();
     }
 
-    function test_ListToken() public {
+    function test_FullAuctionSettlesNftAndEther() public {
+        uint256 aliceBalance = alice.balance;
+        uint256 bobBalance = bob.balance;
+        uint256 sellerBalance = seller.balance;
         assertEq(collection.ownerOf(tokenId), address(auction));
-        JasteryAuction.Auction memory lot = auction.getAuction(auctionId);
-        assertEq(lot.seller, seller);
-        assertEq(lot.biddingEndsAt, block.timestamp + BID_DURATION);
+
+        _commit(alice, 0.7 ether, ALICE_SALT);
+        _commit(bob, 0.3 ether, BOB_SALT);
+        assertEq(address(auction).balance, 2 * BOND);
+        assertEq(alice.balance, aliceBalance - BOND);
+        assertEq(bob.balance, bobBalance - BOND);
+
+        JasteryAuction.Auction memory committed = auction.getAuction(auctionId);
+        assertEq(committed.commitmentCount, 2);
+        assertEq(committed.revealCount, 0);
+        assertEq(committed.winner, address(0));
+        assertEq(committed.winningBid, 0);
+        JasteryAuction.Bid memory aliceBid = auction.getBid(auctionId, alice);
+        bytes32 expectedCommitment = keccak256(
+            abi.encode(block.chainid, address(auction), auctionId, alice, uint256(0.7 ether), ALICE_SALT)
+        );
+        assertEq(aliceBid.amount, 0);
+        assertEq(aliceBid.commitment, expectedCommitment);
+
+        vm.warp(committed.biddingEndsAt);
+        _reveal(alice, 0.7 ether, ALICE_SALT);
+        _reveal(bob, 0.3 ether, BOB_SALT);
+        assertEq(address(auction).balance, 1 ether);
+        assertEq(auction.claimableEth(auctionId, bob), 0);
+        assertEq(auction.claimableEth(auctionId, seller), 0);
+        vm.prank(bob);
+        vm.expectRevert(JasteryAuction.NothingToWithdraw.selector);
+        auction.withdraw(auctionId);
+        vm.prank(alice);
+        vm.expectRevert(JasteryAuction.WrongPhase.selector);
+        auction.claimNft(auctionId, alice);
+
+        vm.warp(committed.revealEndsAt);
+        vm.prank(observer);
+        auction.finalize(auctionId);
+
+        JasteryAuction.Auction memory finalized = auction.getAuction(auctionId);
+        assertTrue(finalized.finalized);
+        assertEq(finalized.revealCount, 2);
+        assertEq(finalized.winner, alice);
+        assertEq(finalized.winningBid, 0.7 ether);
+        assertEq(finalized.proceeds, 0.7 ether);
+        assertEq(auction.claimableEth(auctionId, seller), 0.7 ether);
+        assertEq(auction.claimableEth(auctionId, bob), 0.3 ether);
+        assertEq(auction.claimableEth(auctionId, alice), 0);
+
+        vm.prank(alice);
+        auction.claimNft(auctionId, alice);
+        vm.prank(bob);
+        auction.withdraw(auctionId);
+        vm.prank(seller);
+        auction.withdraw(auctionId);
+
+        assertTrue(auction.getAuction(auctionId).nftClaimed);
+        assertEq(collection.ownerOf(tokenId), alice);
+        assertEq(alice.balance, aliceBalance - 0.7 ether);
+        assertEq(bob.balance, bobBalance);
+        assertEq(seller.balance, sellerBalance + 0.7 ether);
+        assertEq(address(auction).balance, 0);
+    }
+
+    function test_UnrevealedBidAddsOnlyItsBondToSellerProceeds() public {
+        uint256 bobBalance = bob.balance;
+        _commit(alice, 0.5 ether, ALICE_SALT);
+        _commit(bob, 0.8 ether, BOB_SALT);
+
+        vm.warp(auction.getAuction(auctionId).biddingEndsAt);
+        _reveal(alice, 0.5 ether, ALICE_SALT);
+        _finalize();
+
+        assertEq(auction.getAuction(auctionId).winner, alice);
+        assertEq(auction.claimableEth(auctionId, seller), 0.5 ether + BOND);
+        assertEq(auction.claimableEth(auctionId, bob), 0);
+        assertEq(bob.balance, bobBalance - BOND);
+    }
+
+    function test_SellerReclaimsNftWhenNobodyReveals() public {
+        _commit(alice, 0.7 ether, ALICE_SALT);
+        _finalize();
+
+        assertEq(auction.getAuction(auctionId).winner, address(0));
+        assertEq(auction.claimableEth(auctionId, seller), BOND);
+        assertEq(auction.claimableEth(auctionId, alice), 0);
+        vm.prank(seller);
+        auction.claimNft(auctionId, seller);
+        assertEq(collection.ownerOf(tokenId), seller);
+    }
+
+    function test_EmptyAuctionReturnsNftWithoutProceeds() public {
+        _finalize();
+
+        assertEq(auction.claimableEth(auctionId, seller), 0);
+        vm.prank(seller);
+        auction.claimNft(auctionId, seller);
+        assertEq(collection.ownerOf(tokenId), seller);
     }
 
     function test_RejectsDuplicateCommitAndInvalidCommitPayment() public {
@@ -92,8 +187,10 @@ contract JasteryAuctionTest is Test {
         _commit(alice, BOND, ALICE_SALT);
         vm.warp(auction.getAuction(auctionId).biddingEndsAt);
         _reveal(alice, BOND, ALICE_SALT);
+        _finalize();
 
         assertEq(auction.getAuction(auctionId).winner, alice);
+        assertEq(auction.claimableEth(auctionId, seller), BOND);
     }
 
     function test_OnlyOwnerCanListAndSellerCannotBid() public {
@@ -107,6 +204,33 @@ contract JasteryAuctionTest is Test {
         vm.prank(seller);
         vm.expectRevert(JasteryAuction.SellerCannotBid.selector);
         auction.commitBid{value: BOND}(auctionId, commitment);
+    }
+
+    function test_OnlyWinnerCanClaimNftAndSettlementCannotRepeat() public {
+        _commit(alice, 0.5 ether, ALICE_SALT);
+        vm.warp(auction.getAuction(auctionId).biddingEndsAt);
+        _reveal(alice, 0.5 ether, ALICE_SALT);
+        _finalize();
+
+        vm.expectRevert(JasteryAuction.AlreadyFinalized.selector);
+        auction.finalize(auctionId);
+        vm.prank(seller);
+        vm.expectRevert(JasteryAuction.NotNftRecipient.selector);
+        auction.claimNft(auctionId, seller);
+        vm.prank(alice);
+        vm.expectRevert(JasteryAuction.InvalidRecipient.selector);
+        auction.claimNft(auctionId, address(0));
+        vm.prank(alice);
+        auction.claimNft(auctionId, alice);
+        vm.prank(alice);
+        vm.expectRevert(JasteryAuction.NftAlreadyClaimed.selector);
+        auction.claimNft(auctionId, alice);
+
+        vm.prank(seller);
+        auction.withdraw(auctionId);
+        vm.prank(seller);
+        vm.expectRevert(JasteryAuction.NothingToWithdraw.selector);
+        auction.withdraw(auctionId);
     }
 
     function _createAuction() private returns (uint256 listedTokenId, uint256 newAuctionId) {
@@ -126,5 +250,10 @@ contract JasteryAuctionTest is Test {
     function _reveal(address bidder, uint256 amount, bytes32 salt) private {
         vm.prank(bidder);
         auction.revealBid{value: amount - BOND}(auctionId, amount, salt);
+    }
+
+    function _finalize() private {
+        vm.warp(auction.getAuction(auctionId).revealEndsAt);
+        auction.finalize(auctionId);
     }
 }

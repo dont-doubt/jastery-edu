@@ -14,6 +14,9 @@ contract JasteryAuction is ReentrancyGuard {
         uint256 winningBid;
         uint256 commitmentCount;
         uint256 revealCount;
+        uint256 proceeds;
+        bool finalized;
+        bool nftClaimed;
     }
 
     struct Bid {
@@ -25,6 +28,7 @@ contract JasteryAuction is ReentrancyGuard {
     error InvalidConfiguration();
     error UnknownAuction();
     error WrongPhase();
+    error AlreadyFinalized();
     error NotTokenOwner();
     error SellerCannotBid();
     error InvalidCommitment();
@@ -33,10 +37,18 @@ contract JasteryAuction is ReentrancyGuard {
     error BidAlreadyRevealed();
     error BidBelowBond();
     error IncorrectPayment();
+    error NotNftRecipient();
+    error InvalidRecipient();
+    error NftAlreadyClaimed();
+    error NothingToWithdraw();
+    error EthTransferFailed();
 
     event AuctionCreated(uint256 indexed auctionId, address indexed seller, uint256 indexed tokenId);
     event BidCommitted(uint256 indexed auctionId, address indexed bidder, uint256 commitOrder);
     event BidRevealed(uint256 indexed auctionId, address indexed bidder, uint256 amount);
+    event AuctionFinalized(uint256 indexed auctionId, address indexed winner, uint256 winningBid);
+    event NftClaimed(uint256 indexed auctionId, address indexed recipient);
+    event EthWithdrawn(uint256 indexed auctionId, address indexed account, uint256 amount);
 
     IERC721 public immutable collection;
     uint256 public immutable bondAmount;
@@ -44,6 +56,7 @@ contract JasteryAuction is ReentrancyGuard {
 
     mapping(uint256 auctionId => Auction) private auctions;
     mapping(uint256 auctionId => mapping(address bidder => Bid)) private bids;
+    mapping(uint256 auctionId => mapping(address account => bool)) private withdrawn;
 
     constructor(IERC721 collection_, uint256 bondAmount_) {
         if (address(collection_).code.length == 0 || bondAmount_ == 0) revert InvalidConfiguration();
@@ -107,6 +120,47 @@ contract JasteryAuction is ReentrancyGuard {
         }
 
         emit BidRevealed(auctionId, msg.sender, amount);
+    }
+
+    function finalize(uint256 auctionId) external {
+        Auction storage auction = auctionAt(auctionId);
+        if (block.timestamp < auction.revealEndsAt) revert WrongPhase();
+        if (auction.finalized) revert AlreadyFinalized();
+
+        auction.finalized = true;
+        uint256 forfeitedBonds = (auction.commitmentCount - auction.revealCount) * bondAmount;
+        auction.proceeds = auction.winningBid + forfeitedBonds;
+        emit AuctionFinalized(auctionId, auction.winner, auction.winningBid);
+    }
+
+    function claimNft(uint256 auctionId, address recipient) external nonReentrant {
+        Auction storage auction = auctionAt(auctionId);
+        if (!auction.finalized) revert WrongPhase();
+        address beneficiary = auction.winner == address(0) ? auction.seller : auction.winner;
+        if (msg.sender != beneficiary) revert NotNftRecipient();
+        if (auction.nftClaimed) revert NftAlreadyClaimed();
+        if (recipient == address(0) || recipient == address(this)) revert InvalidRecipient();
+
+        auction.nftClaimed = true;
+        emit NftClaimed(auctionId, recipient);
+        collection.safeTransferFrom(address(this), recipient, auction.tokenId);
+    }
+
+    function withdraw(uint256 auctionId) external nonReentrant {
+        uint256 amount = claimableEth(auctionId, msg.sender);
+        if (amount == 0) revert NothingToWithdraw();
+
+        withdrawn[auctionId][msg.sender] = true;
+        emit EthWithdrawn(auctionId, msg.sender, amount);
+        (bool success,) = payable(msg.sender).call{value: amount}("");
+        if (!success) revert EthTransferFailed();
+    }
+
+    function claimableEth(uint256 auctionId, address account) public view returns (uint256) {
+        Auction storage auction = auctionAt(auctionId);
+        if (!auction.finalized || withdrawn[auctionId][account] || account == auction.winner) return 0;
+        if (account == auction.seller) return auction.proceeds;
+        return bids[auctionId][account].amount;
     }
 
     function getAuction(uint256 auctionId) external view returns (Auction memory) {

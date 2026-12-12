@@ -1,0 +1,4 @@
+.next/
+node_modules/
+contracts/
+pnpm-lock.yaml

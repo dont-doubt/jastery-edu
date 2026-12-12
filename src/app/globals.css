@@ -1,0 +1,51 @@
+@import "tailwindcss" source("../");
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --spacing: 1px;
+  --color-paper: #f8f7f3;
+  --color-surface: #fffefa;
+  --color-subtle: #eeeee9;
+  --color-ink: #1b2420;
+  --color-muted: #59645d;
+  --color-line: #dedfd5;
+  --color-accent: #77ee52;
+  --color-on-accent: #1b2420;
+  --color-accent-line: #a6bda3;
+  --color-accent-hover: #67df45;
+  --color-accent-ink: #326536;
+  --color-accent-wash: #e8f4e3;
+  --font-serif: Georgia, "Times New Roman", serif;
+  --font-sans: "National Park Variable", system-ui, sans-serif;
+}
+
+@layer base {
+  .dark {
+    --color-paper: #121614;
+    --color-surface: #1b211e;
+    --color-subtle: #282f2b;
+    --color-ink: #f3f5ef;
+    --color-muted: #b0bdb4;
+    --color-line: #3a463f;
+    --color-accent-ink: #9de991;
+    --color-accent-line: #628b65;
+    --color-accent-wash: #243e2a;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-4 outline-accent-ink;
+  }
+
+  button {
+    @apply cursor-pointer;
+  }
+
+  :is(button, input, select):disabled {
+    @apply cursor-not-allowed;
+  }
+
+  button:disabled {
+    @apply opacity-[.63];
+  }
+}

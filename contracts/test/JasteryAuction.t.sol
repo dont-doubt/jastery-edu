@@ -150,6 +150,46 @@ contract JasteryAuctionTest is Test {
         assertEq(collection.ownerOf(tokenId), seller);
     }
 
+    function test_EnforcesPhaseBoundaries() public {
+        _commit(alice, 0.5 ether, ALICE_SALT);
+        JasteryAuction.Auction memory terms = auction.getAuction(auctionId);
+
+        vm.warp(terms.biddingEndsAt - 1);
+        vm.prank(alice);
+        vm.expectRevert(JasteryAuction.WrongPhase.selector);
+        auction.revealBid{value: 0.5 ether - BOND}(auctionId, 0.5 ether, ALICE_SALT);
+
+        bytes32 bobCommitment = auction.computeCommitment(auctionId, bob, 0.4 ether, BOB_SALT);
+        vm.prank(bob);
+        auction.commitBid{value: BOND}(auctionId, bobCommitment);
+
+        vm.warp(terms.biddingEndsAt);
+        bytes32 observerCommitment = auction.computeCommitment(auctionId, observer, 0.4 ether, BOB_SALT);
+        vm.deal(observer, BOND);
+        vm.prank(observer);
+        vm.expectRevert(JasteryAuction.WrongPhase.selector);
+        auction.commitBid{value: BOND}(auctionId, observerCommitment);
+        _reveal(alice, 0.5 ether, ALICE_SALT);
+
+        vm.warp(terms.revealEndsAt - 1);
+        vm.expectRevert(JasteryAuction.WrongPhase.selector);
+        auction.finalize(auctionId);
+        _reveal(bob, 0.4 ether, BOB_SALT);
+
+        vm.warp(terms.revealEndsAt);
+        auction.finalize(auctionId);
+        assertTrue(auction.getAuction(auctionId).finalized);
+    }
+
+    function test_RejectsLateRevealBeforeFinalization() public {
+        _commit(alice, 0.5 ether, ALICE_SALT);
+        vm.warp(auction.getAuction(auctionId).revealEndsAt);
+
+        vm.prank(alice);
+        vm.expectRevert(JasteryAuction.WrongPhase.selector);
+        auction.revealBid{value: 0.5 ether - BOND}(auctionId, 0.5 ether, ALICE_SALT);
+    }
+
     function test_RejectsDuplicateCommitAndInvalidCommitPayment() public {
         bytes32 commitment = auction.computeCommitment(auctionId, alice, 0.5 ether, ALICE_SALT);
 
@@ -245,6 +285,36 @@ contract JasteryAuctionTest is Test {
         vm.prank(seller);
         vm.expectRevert(JasteryAuction.NothingToWithdraw.selector);
         auction.withdraw(auctionId);
+    }
+
+    function test_SeparatesAuctionsForSameBidder() public {
+        (uint256 secondTokenId, uint256 secondAuctionId) = _createAuction();
+        uint256 amount = 0.5 ether;
+        bytes32 firstCommitment = auction.computeCommitment(auctionId, alice, amount, ALICE_SALT);
+        bytes32 secondCommitment = auction.computeCommitment(secondAuctionId, alice, amount, ALICE_SALT);
+        assertNotEq(firstCommitment, secondCommitment);
+
+        _commit(alice, amount, ALICE_SALT);
+        vm.prank(alice);
+        auction.commitBid{value: BOND}(secondAuctionId, secondCommitment);
+
+        vm.warp(auction.getAuction(auctionId).biddingEndsAt);
+        _reveal(alice, amount, ALICE_SALT);
+        _finalize();
+
+        assertEq(auction.getAuction(auctionId).winner, alice);
+        assertFalse(auction.getAuction(secondAuctionId).finalized);
+        assertEq(auction.getAuction(secondAuctionId).winningBid, 0);
+
+        auction.finalize(secondAuctionId);
+        vm.prank(seller);
+        auction.claimNft(secondAuctionId, seller);
+        vm.prank(alice);
+        auction.claimNft(auctionId, alice);
+        assertEq(collection.ownerOf(tokenId), alice);
+        assertEq(collection.ownerOf(secondTokenId), seller);
+        assertEq(auction.claimableEth(auctionId, seller), amount);
+        assertEq(auction.claimableEth(secondAuctionId, seller), BOND);
     }
 
     function _createAuction() private returns (uint256 listedTokenId, uint256 newAuctionId) {

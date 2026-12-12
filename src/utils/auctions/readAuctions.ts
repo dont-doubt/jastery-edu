@@ -9,7 +9,20 @@ type Nft = {
   source?: string
 }
 
-async function readNft(collection: Address, id: bigint): Promise<Nft> {
+const metadataRequests = new Map<string, Promise<Nft>>()
+
+function readNft(collection: Address, id: bigint) {
+  const key = `${collection}:${id}`
+  const cached = metadataRequests.get(key)
+  if (cached) return cached
+
+  const request = fetchNft(collection, id)
+  metadataRequests.set(key, request)
+  void request.catch(() => metadataRequests.delete(key))
+  return request
+}
+
+async function fetchNft(collection: Address, id: bigint): Promise<Nft> {
   const uri = await publicClient.readContract({
     address: collection,
     abi: collectionAbi,

@@ -1,11 +1,29 @@
 # Jastery
 
-Sealed-bid auctions for ERC-721 tokens.
+A sealed-bid NFT auction built with Next.js, viem and Solidity. Everyone pays the same 0.05 ETH bond. Bidders reveal their amounts later and pay the difference.
 
-Run `forge soldeer install` in `contracts/` before building with `forge build`.
+## Run locally
 
-Start Anvil with `anvil --block-time 1`, then run this from `contracts/`:
+Install Node.js 24+, pnpm 12 and [Foundry](https://getfoundry.sh/introduction/installation/). From the project root, run these commands once.
 
 ```sh
-forge script script/DeployLocal.s.sol --rpc-url http://127.0.0.1:8545 --broadcast
+pnpm install --frozen-lockfile
+cd contracts
+forge soldeer install
+cd ..
 ```
+
+Start a fresh local chain in one terminal.
+
+```sh
+anvil --block-time 1
+```
+
+In another terminal, deploy the contracts and open [Jastery](http://127.0.0.1:43137).
+
+```sh
+pnpm setup:local
+pnpm dev
+```
+
+Setup writes the contract address to `.env.local` and creates demo lots. For transactions, connect a browser wallet to `http://127.0.0.1:8545` (chain ID 31337, ETH). Use Anvil accounts only with this local network.

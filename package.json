@@ -12,7 +12,8 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
-    "test:contracts": "cd contracts && forge test"
+    "test:contracts": "cd contracts && forge test",
+    "setup:local": "node script/setup-local.mjs"
   },
   "dependencies": {
     "@fontsource-variable/national-park": "5.3.0",

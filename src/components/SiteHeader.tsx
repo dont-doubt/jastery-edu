@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { pageShell } from '@/utils/styles'
 import JasteryLogo from './JasteryLogo'
 import ThemeToggle from './ThemeToggle'
+import WalletButton from './wallet/WalletButton'
 
 export default function SiteHeader() {
   return (
@@ -13,6 +14,9 @@ export default function SiteHeader() {
           <JasteryLogo />
         </Link>
         <ThemeToggle />
+        <div className="min-[761px]:order-last">
+          <WalletButton showAddress />
+        </div>
       </div>
     </header>
   )

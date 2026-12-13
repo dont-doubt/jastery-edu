@@ -1,5 +1,5 @@
 import type { Address } from 'viem'
-import type { AuctionPhase } from './readAuctions'
+import type { Auction, AuctionPhase } from './readAuctions'
 
 export const phaseLabels: Record<AuctionPhase, string> = {
   commit: 'Open for bids',
@@ -11,6 +11,27 @@ export const phaseLabels: Record<AuctionPhase, string> = {
 export function formatAddress(address: Address) {
   const lowercase = address.toLowerCase()
   return `${lowercase.slice(0, 6)}...${lowercase.slice(-4)}`
+}
+
+export function localAuctionTime(
+  timestamp: bigint,
+  block: Pick<Auction, 'timestamp' | 'observedAt'>,
+) {
+  // Anvil advances its clock when the demo lots are seeded.
+  return new Date(
+    performance.timeOrigin + block.observedAt + Number(timestamp - block.timestamp) * 1000,
+  )
+}
+
+export function formatAuctionTime(date: Date) {
+  return new Intl.DateTimeFormat('en', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  }).format(date)
 }
 
 export function formatTimeLeft(endsAt: number, now: number) {

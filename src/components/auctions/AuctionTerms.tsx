@@ -10,6 +10,7 @@ import { clockIcon, hourglassIcon } from '@/utils/morphIcons'
 import { actionPanel, auctionNote } from '@/utils/styles'
 import WalletButton from '../wallet/WalletButton'
 import AuctionCountdown from './AuctionCountdown'
+import AuctionTimeline from './AuctionTimeline'
 import AuctionStatus from './AuctionStatus'
 
 export default function AuctionTerms({
@@ -108,6 +109,7 @@ export default function AuctionTerms({
         {showActions && isLive && !!seller && <p className="text-[14px]">You listed this lot</p>}
       </div>
       {children}
+      <AuctionTimeline details={details} phase={phase} />
     </section>
   )
 }

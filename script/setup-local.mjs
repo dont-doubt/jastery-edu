@@ -2,9 +2,16 @@ import { spawnSync } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
 import { parseEnv } from 'node:util'
 import { fileURLToPath } from 'node:url'
-import { createPublicClient, isAddress } from 'viem'
+import {
+  createPublicClient,
+  createTestClient,
+  createWalletClient,
+  isAddress,
+  parseEther,
+} from 'viem'
 import { foundry } from 'viem/chains'
 import { localAnvil } from './demo/anvil.mjs'
+import { auctions, demoBidSalt } from './demo/fixtures.mjs'
 
 const contractsPath = fileURLToPath(new URL('../contracts/', import.meta.url))
 const envFile = new URL('../.env.local', import.meta.url)
@@ -12,10 +19,16 @@ const deploymentFile = new URL(
   '../contracts/broadcast/DeployLocal.s.sol/31337/run-latest.json',
   import.meta.url,
 )
+const auctionArtifact = new URL(
+  '../contracts/out/JasteryAuction.sol/JasteryAuction.json',
+  import.meta.url,
+)
 
 async function setup() {
   const { rpc, transport } = localAnvil(process.argv[2] ?? 'http://127.0.0.1:8545')
   const publicClient = createPublicClient({ chain: foundry, transport, pollingInterval: 300 })
+  const wallet = createWalletClient({ chain: foundry, transport })
+  const testClient = createTestClient({ chain: foundry, transport, mode: 'anvil' })
 
   const chainId = await publicClient.getChainId().catch(() => {
     throw new Error(`Start Anvil at ${rpc.href} before deploying.`)
@@ -29,6 +42,9 @@ async function setup() {
       'Jastery is already deployed here. To reset the demo, start a fresh Anvil instance.',
     )
   }
+  const accounts = await wallet.getAddresses()
+  if (accounts.length < 4) throw new Error('Start Anvil with at least four unlocked demo accounts.')
+
   const deploy = spawnSync(
     process.env.JASTERY_FORGE ?? 'forge',
     ['script', 'script/DeployLocal.s.sol:DeployLocal', '--rpc-url', rpc.href, '--broadcast'],
@@ -47,11 +63,105 @@ async function setup() {
   )
   if (!auction?.contractAddress) throw new Error('Could not find the deployed auction contract.')
 
+  const { abi } = JSON.parse(await readFile(auctionArtifact, 'utf8'))
+  const contract = { address: auction.contractAddress, abi }
+  const count = await publicClient.readContract({ ...contract, functionName: 'auctionCount' })
+  if (count !== 5n) throw new Error('Expected five auctions from DeployLocal.')
+  await seedAuctionPhases(contract, publicClient, wallet, testClient, accounts, auctions)
+
   await updateEnv({
     NEXT_PUBLIC_RPC_URL: rpc.href,
     NEXT_PUBLIC_AUCTION_ADDRESS: auction.contractAddress,
   })
-  console.log(`Configured Jastery at ${auction.contractAddress}.`)
+  console.log(`Configured Jastery at ${auction.contractAddress} with ${count} auctions.`)
+}
+
+async function seedAuctionPhases(contract, publicClient, wallet, testClient, accounts, auctions) {
+  const [seller] = accounts
+  const stagedAuctions = auctions.filter(({ phase }) => phase !== 'open')
+  const [bond, stagedTimings] = await Promise.all([
+    publicClient.readContract({ ...contract, functionName: 'bondAmount' }),
+    Promise.all(
+      stagedAuctions.map(async ({ id, phase }) => ({
+        id,
+        phase,
+        ...(await publicClient.readContract({
+          ...contract,
+          functionName: 'getAuction',
+          args: [id],
+        })),
+      })),
+    ),
+  ])
+
+  async function sendTransactions(functionName, transactions) {
+    for (const transaction of transactions) {
+      const hash = await wallet.writeContract({ ...contract, functionName, ...transaction })
+      const receipt = await publicClient.waitForTransactionReceipt({ hash })
+      if (receipt.status !== 'success') throw new Error('Demo transaction failed: ' + functionName)
+    }
+  }
+
+  async function advanceTo(timestamp) {
+    const block = await publicClient.getBlock()
+    if (block.timestamp >= timestamp) return
+    await testClient.setNextBlockTimestamp({ timestamp })
+    await testClient.mine({ blocks: 1 })
+  }
+
+  const bids = await Promise.all(
+    auctions.flatMap(({ id, bids }) =>
+      bids.map(async ([accountIndex, amountEth, reveal]) => {
+        const account = accounts[accountIndex]
+        const amount = parseEther(amountEth)
+        const salt = demoBidSalt(id, account)
+        const commitment = await publicClient.readContract({
+          ...contract,
+          functionName: 'computeCommitment',
+          args: [id, account, amount, salt],
+        })
+        return { id, account, amount, salt, commitment, reveal }
+      }),
+    ),
+  )
+
+  await sendTransactions(
+    'commitBid',
+    bids.map(({ account, id, commitment }) => ({
+      account,
+      args: [id, commitment],
+      value: bond,
+    })),
+  )
+
+  await advanceTo(lastDeadline(stagedTimings, 'biddingEndsAt'))
+  await sendTransactions(
+    'revealBid',
+    bids
+      .filter((bid) => bid.reveal)
+      .map(({ account, id, amount, salt }) => ({
+        account,
+        args: [id, amount, salt],
+        value: amount - bond,
+      })),
+  )
+
+  const ended = stagedTimings.filter(({ phase }) => phase !== 'revealing')
+  await advanceTo(lastDeadline(ended, 'revealEndsAt'))
+  await sendTransactions(
+    'finalize',
+    ended.map(({ id }) => ({
+      account: seller,
+      args: [id],
+    })),
+  )
+}
+
+function lastDeadline(auctions, field) {
+  return auctions.reduce(
+    (latest, auction) => (auction[field] > latest ? auction[field] : latest),
+    0n,
+  )
 }
 
 async function readLocalEnv() {

@@ -1,4 +1,10 @@
-import { BaseError, ContractFunctionRevertedError, type Address } from 'viem'
+import {
+  BaseError,
+  ContractFunctionRevertedError,
+  isAddressEqual,
+  zeroAddress,
+  type Address,
+} from 'viem'
 import { collectionAbi, getAuctionContract, publicClient } from './contracts'
 
 type Nft = {
@@ -122,6 +128,12 @@ export type Auction = Awaited<ReturnType<typeof readAuction>>
 export type AuctionPhase = 'commit' | 'reveal' | 'finalize' | 'ended'
 export type LotNft = Nft
 
+export function canClaimNft(auction: Auction, account: Address) {
+  if (!auction.finalized || auction.nftClaimed) return false
+  const recipient = auction.winner === zeroAddress ? auction.seller : auction.winner
+  return isAddressEqual(recipient, account)
+}
+
 export function getAuctionPhase(auction: Auction): AuctionPhase {
   if (auction.finalized) return 'ended'
   if (auction.timestamp >= auction.revealEndsAt) return 'finalize'
@@ -165,7 +177,7 @@ export async function readAuctionDetails(id: bigint, account?: Address) {
   const [[collection, bond], block] = await Promise.all([readAuctionSettings(), readAuctionBlock()])
 
   try {
-    const [auction, bid, balance] = await Promise.all([
+    const [auction, bid, claimable, balance] = await Promise.all([
       readAuction(id, block, collection),
       account
         ? publicClient.readContract({
@@ -176,10 +188,18 @@ export async function readAuctionDetails(id: bigint, account?: Address) {
           })
         : undefined,
       account
+        ? publicClient.readContract({
+            ...contract,
+            functionName: 'claimableEth',
+            args: [id, account],
+            blockNumber: block.number,
+          })
+        : 0n,
+      account
         ? publicClient.getBalance({ address: account, blockNumber: block.number })
         : undefined,
     ])
-    return { auction, bond, bid, balance }
+    return { auction, bond, bid, claimable, balance }
   } catch (error) {
     const cause =
       error instanceof BaseError &&

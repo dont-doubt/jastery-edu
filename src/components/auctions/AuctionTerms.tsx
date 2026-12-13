@@ -10,6 +10,7 @@ import { clockIcon, hourglassIcon } from '@/utils/morphIcons'
 import { actionPanel, auctionNote } from '@/utils/styles'
 import WalletButton from '../wallet/WalletButton'
 import AuctionCountdown from './AuctionCountdown'
+import AuctionSettlement from './AuctionSettlement'
 import AuctionStatus from './AuctionStatus'
 import AuctionTimeline from './AuctionTimeline'
 import BidActions from './BidActions'
@@ -37,8 +38,8 @@ export default function AuctionTerms({
   const connectLabel = {
     commit: 'Connect to bid',
     reveal: 'Connect to reveal',
-    finalize: 'Connect wallet',
-    ended: 'Connect wallet',
+    finalize: 'Connect to finalize',
+    ended: 'Connect wallet to check claims',
   }[phase]
 
   return (
@@ -125,6 +126,9 @@ export default function AuctionTerms({
             phase={phase}
             refresh={refresh}
           />
+        )}
+        {showActions && !isLive && (
+          <AuctionSettlement account={account} details={details} refresh={refresh} />
         )}
       </div>
       {children}

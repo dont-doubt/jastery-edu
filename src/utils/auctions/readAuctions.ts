@@ -1,4 +1,4 @@
-import { type Address } from 'viem'
+import { BaseError, ContractFunctionRevertedError, type Address } from 'viem'
 import { collectionAbi, getAuctionContract, publicClient } from './contracts'
 
 type Nft = {
@@ -10,6 +10,30 @@ type Nft = {
 }
 
 const metadataRequests = new Map<string, Promise<Nft>>()
+
+export class AuctionNotFoundError extends Error {
+  constructor() {
+    super('Auction not found')
+  }
+}
+
+let settingRequest: ReturnType<typeof loadAuctionSettings> | undefined
+
+function loadAuctionSettings() {
+  const contract = getAuctionContract()
+  return Promise.all([
+    publicClient.readContract({ ...contract, functionName: 'collection' }),
+    publicClient.readContract({ ...contract, functionName: 'bondAmount' }),
+  ])
+}
+
+function readAuctionSettings() {
+  settingRequest ??= loadAuctionSettings().catch((error: unknown) => {
+    settingRequest = undefined
+    throw error
+  })
+  return settingRequest
+}
 
 function readNft(collection: Address, id: bigint) {
   const key = `${collection}:${id}`
@@ -56,7 +80,7 @@ async function fetchNft(collection: Address, id: bigint): Promise<Nft> {
 
 async function readAuctionBlock() {
   const { number, timestamp } = await publicClient.getBlock()
-  return { number, timestamp }
+  return { number, timestamp, observedAt: performance.now() }
 }
 
 async function readAuction(
@@ -79,18 +103,36 @@ async function readAuction(
     id,
     blockNumber: block.number,
     timestamp: block.timestamp,
+    observedAt: block.observedAt,
     nft,
   }
 }
 
 export type Auction = Awaited<ReturnType<typeof readAuction>>
 export type AuctionPhase = 'commit' | 'reveal' | 'finalize' | 'ended'
+export type LotNft = Nft
 
 export function getAuctionPhase(auction: Auction): AuctionPhase {
   if (auction.finalized) return 'ended'
   if (auction.timestamp >= auction.revealEndsAt) return 'finalize'
   if (auction.timestamp >= auction.biddingEndsAt) return 'reveal'
   return 'commit'
+}
+
+export function auctionDeadline({ biddingEndsAt, revealEndsAt, timestamp, observedAt }: Auction) {
+  const deadline = timestamp < biddingEndsAt ? biddingEndsAt : revealEndsAt
+  return observedAt + Number(deadline - timestamp) * 1000
+}
+
+export function nextAuctionPoll(auctions: Auction[], interval = 12_000) {
+  const now = performance.now()
+  let delay = interval
+  for (const auction of auctions) {
+    if (auction.finalized || auction.timestamp >= auction.revealEndsAt) continue
+    const remaining = auctionDeadline(auction) - now
+    if (remaining > 0) delay = Math.min(delay, Math.ceil(remaining) + 50)
+  }
+  return delay
 }
 
 export function readAuctionCount(blockNumber?: bigint) {
@@ -102,11 +144,30 @@ export function readAuctionCount(blockNumber?: bigint) {
 }
 
 export async function readAuctions() {
-  const [collection, block] = await Promise.all([
-    publicClient.readContract({ ...getAuctionContract(), functionName: 'collection' }),
-    readAuctionBlock(),
-  ])
+  const [[collection], block] = await Promise.all([readAuctionSettings(), readAuctionBlock()])
   const count = await readAuctionCount(block.number)
   const ids = Array.from({ length: Number(count) }, (_, index) => count - BigInt(index))
   return Promise.all(ids.map((id) => readAuction(id, block, collection)))
 }
+
+export async function readAuctionDetails(id: bigint) {
+  const [[collection, bond], block] = await Promise.all([readAuctionSettings(), readAuctionBlock()])
+
+  try {
+    const auction = await readAuction(id, block, collection)
+    return { auction, bond }
+  } catch (error) {
+    const cause =
+      error instanceof BaseError &&
+      error.walk((item) => item instanceof ContractFunctionRevertedError)
+    if (
+      cause instanceof ContractFunctionRevertedError &&
+      cause.data?.errorName === 'UnknownAuction'
+    ) {
+      throw new AuctionNotFoundError()
+    }
+    throw error
+  }
+}
+
+export type AuctionDetails = Awaited<ReturnType<typeof readAuctionDetails>>

@@ -78,9 +78,19 @@ async function fetchNft(collection: Address, id: bigint): Promise<Nft> {
   return nft
 }
 
+let lastBlock: { timestamp: bigint; observedAt: number } | undefined
+
 async function readAuctionBlock() {
   const { number, timestamp } = await publicClient.getBlock()
-  return { number, timestamp, observedAt: performance.now() }
+  const now = performance.now()
+  // Keep ticks aligned across polls, but resync if Anvil advances its clock.
+  let observedAt = now
+  if (lastBlock) {
+    const expected = lastBlock.observedAt + Number(timestamp - lastBlock.timestamp) * 1000
+    if (timestamp === lastBlock.timestamp || Math.abs(expected - now) < 1500) observedAt = expected
+  }
+  lastBlock = { timestamp, observedAt }
+  return { number, timestamp, observedAt }
 }
 
 async function readAuction(

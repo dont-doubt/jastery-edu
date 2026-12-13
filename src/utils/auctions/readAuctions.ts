@@ -160,12 +160,26 @@ export async function readAuctions() {
   return Promise.all(ids.map((id) => readAuction(id, block, collection)))
 }
 
-export async function readAuctionDetails(id: bigint) {
+export async function readAuctionDetails(id: bigint, account?: Address) {
+  const contract = getAuctionContract()
   const [[collection, bond], block] = await Promise.all([readAuctionSettings(), readAuctionBlock()])
 
   try {
-    const auction = await readAuction(id, block, collection)
-    return { auction, bond }
+    const [auction, bid, balance] = await Promise.all([
+      readAuction(id, block, collection),
+      account
+        ? publicClient.readContract({
+            ...contract,
+            functionName: 'getBid',
+            args: [id, account],
+            blockNumber: block.number,
+          })
+        : undefined,
+      account
+        ? publicClient.getBalance({ address: account, blockNumber: block.number })
+        : undefined,
+    ])
+    return { auction, bond, bid, balance }
   } catch (error) {
     const cause =
       error instanceof BaseError &&

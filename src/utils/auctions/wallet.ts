@@ -4,10 +4,14 @@ import {
   createWalletClient,
   custom,
   decodeErrorResult,
+  isAddressEqual,
   isHex,
+  type Address,
+  type Hash,
+  type Hex,
 } from 'viem'
 import type {} from 'viem/window'
-import { auctionAbi, auctionChain } from './contracts'
+import { auctionAbi, auctionChain, publicClient } from './contracts'
 
 const auctionErrors: Partial<Record<string, string>> = {
   InvalidConfiguration: 'Choose a valid bidding and reveal window.',
@@ -82,4 +86,41 @@ export function describeWalletError(error: unknown) {
     return error.shortMessage
   }
   return error instanceof Error ? error.message : 'The wallet request failed.'
+}
+
+export async function sendContractTransaction(
+  account: Address,
+  to: Address,
+  data: Hex,
+  value?: bigint,
+) {
+  const client = getWalletClient()
+  const [accounts, walletChain, rpcChain] = await Promise.all([
+    client.getAddresses(),
+    client.getChainId(),
+    publicClient.getChainId(),
+  ])
+  if (!accounts[0] || !isAddressEqual(accounts[0], account)) {
+    throw new Error('Switch back to the wallet that started this action.')
+  }
+  if (walletChain !== auctionChain.id) {
+    throw new Error('Switch your wallet to Jastery Local and try again.')
+  }
+  if (rpcChain !== auctionChain.id) throw new Error('The local auction network is unavailable.')
+
+  await publicClient.call({ account, to, data, value })
+  const hash = await client.sendTransaction({ account, to, data, value })
+  return { hash }
+}
+
+export async function checkContractTransaction(hash: Hash, timeout: number) {
+  let replaced = false
+  const receipt = await publicClient.waitForTransactionReceipt({
+    hash,
+    timeout,
+    onReplaced: ({ reason }) => {
+      replaced = reason !== 'repriced'
+    },
+  })
+  return { receipt, replaced }
 }

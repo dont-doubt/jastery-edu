@@ -23,3 +23,8 @@ export const auctionNote =
   'rounded-r-md border-l-2 border-accent-line bg-subtle/60 px-12 py-9 text-[13px] leading-[1.45] wrap-anywhere text-muted'
 
 export const actionPanel = 'grid min-w-0 gap-14 text-[14px]'
+
+export const fieldLabel = 'grid min-w-0 gap-6 text-[14px] font-semibold'
+
+export const amountField =
+  'flex min-h-44 w-full items-center gap-8 rounded-lg border border-line bg-surface px-10 text-ink focus-within:outline-2 focus-within:outline-offset-3 focus-within:outline-accent-ink [&_input]:min-w-0 [&_input]:w-full [&_input]:py-10 [&_input]:outline-none [&>span]:font-normal [&>span]:whitespace-nowrap [&>span]:text-muted'

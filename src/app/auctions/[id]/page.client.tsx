@@ -14,6 +14,7 @@ import {
   type AuctionDetails,
 } from '@/utils/auctions/readAuctions'
 import { useAuctionQuery } from '@/utils/auctions/useAuctionQuery'
+import { useWallet } from '@/utils/auctions/walletContext'
 import { backLink, detailPageShell, emptyPanel, outlineButton } from '@/utils/styles'
 
 function nextPoll({ auction }: AuctionDetails) {
@@ -21,7 +22,8 @@ function nextPoll({ auction }: AuctionDetails) {
 }
 
 export default function AuctionPage({ id }: { id: string }) {
-  const load = useCallback(() => readAuctionDetails(BigInt(id)), [id])
+  const { account } = useWallet()
+  const load = useCallback(() => readAuctionDetails(BigInt(id), account), [id, account])
   const { data, error, missing, refresh } = useAuctionQuery(load, !!auctionAddress, nextPoll)
 
   return (
@@ -51,7 +53,7 @@ export default function AuctionPage({ id }: { id: string }) {
         </div>
       )}
       {data && (
-        <AuctionTerms key={id} details={data}>
+        <AuctionTerms key={`${id}:${account ?? ''}`} details={data} refresh={refresh}>
           <figure className="grid min-w-0 gap-16 min-[651px]:col-start-1 min-[651px]:row-span-2 min-[651px]:row-start-1">
             <AuctionArtwork
               nft={data.auction.nft}

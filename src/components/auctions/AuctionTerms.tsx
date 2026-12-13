@@ -10,14 +10,17 @@ import { clockIcon, hourglassIcon } from '@/utils/morphIcons'
 import { actionPanel, auctionNote } from '@/utils/styles'
 import WalletButton from '../wallet/WalletButton'
 import AuctionCountdown from './AuctionCountdown'
-import AuctionTimeline from './AuctionTimeline'
 import AuctionStatus from './AuctionStatus'
+import AuctionTimeline from './AuctionTimeline'
+import BidActions from './BidActions'
 
 export default function AuctionTerms({
   details,
+  refresh,
   children,
 }: {
   details: AuctionDetails
+  refresh: () => void
   children: ReactNode
 }) {
   const { account, correctNetwork } = useWallet()
@@ -31,6 +34,13 @@ export default function AuctionTerms({
   const isLive = phase === 'commit' || phase === 'reveal'
   const showActions = !!account && correctNetwork
   const sold = auction.winner !== zeroAddress
+  const connectLabel = {
+    commit: 'Connect to bid',
+    reveal: 'Connect to reveal',
+    finalize: 'Connect wallet',
+    ended: 'Connect wallet',
+  }[phase]
+
   return (
     <section
       className="grid items-start gap-20 min-[651px]:grid-cols-[minmax(0,1.18fr)_minmax(0,.82fr)] min-[651px]:grid-rows-[auto_1fr] min-[651px]:gap-x-[clamp(30px,5vw,68px)] min-[651px]:gap-y-26"
@@ -103,10 +113,19 @@ export default function AuctionTerms({
                 Pay a {formatEther(bond)} ETH bond now and the balance when you reveal
               </p>
             )}
-            <WalletButton connectLabel="Connect wallet" primary={phase !== 'ended'} />
+            <WalletButton connectLabel={connectLabel} primary={phase !== 'ended'} />
           </div>
         )}
         {showActions && isLive && !!seller && <p className="text-[14px]">You listed this lot</p>}
+        {showActions && isLive && !seller && (
+          <BidActions
+            key={details.bid?.commitment}
+            details={details}
+            account={account}
+            phase={phase}
+            refresh={refresh}
+          />
+        )}
       </div>
       {children}
       <AuctionTimeline details={details} phase={phase} />

@@ -5,6 +5,7 @@ import { ArrowLeft } from 'iconoir-react'
 import Link from 'next/link'
 import ErrorNotice from '@/components/ErrorNotice'
 import Loading from '@/components/Loading'
+import AuctionActivity from '@/components/auctions/AuctionActivity'
 import AuctionArtwork from '@/components/auctions/AuctionArtwork'
 import AuctionTerms from '@/components/auctions/AuctionTerms'
 import { auctionAddress } from '@/utils/auctions/contracts'
@@ -78,6 +79,7 @@ export default function AuctionPage({ id }: { id: string }) {
           </figure>
         </AuctionTerms>
       )}
+      {data && <AuctionActivity auction={data.auction} />}
     </main>
   )
 }

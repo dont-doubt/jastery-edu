@@ -14,6 +14,25 @@ type BidSecret = {
   salt: Hex
 }
 
+export function parseBidSecret(value: string) {
+  const data: unknown = JSON.parse(value)
+  if (!data || typeof data !== 'object' || !('amount' in data) || !('salt' in data)) {
+    throw new Error('This file is not a Jastery bid backup.')
+  }
+  const { amount, salt } = data
+  if (
+    typeof amount !== 'string' ||
+    !/^[1-9]\d{0,77}$/.test(amount) ||
+    BigInt(amount) >= 1n << 256n ||
+    typeof salt !== 'string' ||
+    !isHex(salt, { strict: true }) ||
+    salt.length !== 66
+  ) {
+    throw new Error('This file is not a valid bid backup.')
+  }
+  return { amount, salt } satisfies BidSecret
+}
+
 function storageKey(id: bigint, account: Address, commitment: Hex) {
   return `jastery:bid:v1:${auctionChain.id}:${auctionAddress}:${id}:${account.toLowerCase()}:${commitment}`
 }
@@ -26,11 +45,7 @@ export function buildBidSecret(amount: bigint) {
 export function loadBidSecret(id: bigint, account: Address, commitment: Hex) {
   try {
     const stored = localStorage.getItem(storageKey(id, account, commitment))
-    if (!stored) return null
-    const { amount, salt } = JSON.parse(stored) as Partial<BidSecret>
-    if (!amount || !/^[1-9]\d{0,77}$/.test(amount) || BigInt(amount) >= 1n << 256n) return null
-    if (!isHex(salt, { strict: true }) || salt.length !== 66) return null
-    return { amount, salt }
+    return stored ? parseBidSecret(stored) : null
   } catch {
     return null
   }
@@ -54,3 +69,5 @@ export function hashBidSecret(id: bigint, account: Address, secret: BidSecret) {
     ),
   )
 }
+
+export type { BidSecret }

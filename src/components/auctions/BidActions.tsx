@@ -1,20 +1,29 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
-import { Key, Lock } from 'iconoir-react'
+import { Download, Key, Lock, Upload } from 'iconoir-react'
 import { encodeFunctionData, formatEther, parseEther, type Address, type Hex } from 'viem'
 import ErrorNotice from '@/components/ErrorNotice'
 import {
   buildBidSecret,
   hashBidSecret,
   loadBidSecret,
+  parseBidSecret,
   saveBidSecret,
+  type BidSecret,
 } from '@/utils/auctions/bidSecret'
 import { getAuctionContract } from '@/utils/auctions/contracts'
 import { useTransaction } from '@/utils/auctions/useTransaction'
 import { sendContractTransaction } from '@/utils/auctions/wallet'
 import type { AuctionDetails, AuctionPhase } from '@/utils/auctions/readAuctions'
-import { actionPanel, amountField, auctionNote, fieldLabel, primaryButton } from '@/utils/styles'
+import {
+  actionPanel,
+  amountField,
+  auctionNote,
+  fieldLabel,
+  primaryButton,
+  textButton,
+} from '@/utils/styles'
 import TransactionFeedback from './TransactionFeedback'
 
 function parseBidAmount(value: string) {
@@ -22,6 +31,16 @@ function parseBidAmount(value: string) {
   if (!/^(?:\d{1,60}(?:\.\d{1,18})?|\.\d{1,18})$/.test(input)) return null
   const amount = parseEther(input)
   return amount < 1n << 256n ? amount : null
+}
+
+function downloadBackup(id: bigint, secret: BidSecret) {
+  const file = new Blob([JSON.stringify(secret, null, 2)], { type: 'application/json' })
+  const url = URL.createObjectURL(file)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `jastery-bid-${id}.json`
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 function SavedBid({
@@ -38,13 +57,34 @@ function SavedBid({
   transaction: ReturnType<typeof useTransaction>
 }) {
   const id = details.auction.id
-  const [secret] = useState(() => loadBidSecret(id, account, commitment))
+  const [secret, setSecret] = useState(() => loadBidSecret(id, account, commitment))
+  const [importError, setImportError] = useState<string>()
+  const [temporary, setTemporary] = useState(false)
   const { run, blocked, busy } = transaction
   const matchingSecret = secret && hashBidSecret(id, account, secret) === commitment ? secret : null
   const validSecret =
     matchingSecret && BigInt(matchingSecret.amount) >= details.bond ? matchingSecret : null
   const topUp = validSecret ? BigInt(validSecret.amount) - details.bond : undefined
   const canPay = topUp !== undefined && (details.balance ?? 0n) > topUp
+
+  async function importBackup(file: File) {
+    setImportError(undefined)
+    try {
+      if (file.size > 4096) throw new Error('This file is not a Jastery bid backup')
+      const backup = parseBidSecret(await file.text())
+      if (hashBidSecret(id, account, backup) !== commitment) {
+        throw new Error('This backup does not match your sealed bid')
+      }
+      setSecret(backup)
+      try {
+        saveBidSecret(id, account, commitment, backup)
+      } catch {
+        setTemporary(true)
+      }
+    } catch (cause) {
+      setImportError(cause instanceof Error ? cause.message : 'The backup could not be opened')
+    }
+  }
 
   return (
     <div className={actionPanel}>
@@ -68,7 +108,7 @@ function SavedBid({
               </div>
             </>
           ) : (
-            <p className="text-muted">Open this lot in the browser you used to bid</p>
+            <p className="text-muted">Restore your backup to reveal this bid</p>
           )}
         </div>
         <div className="grid gap-6 border-t border-line pt-10">
@@ -108,6 +148,43 @@ function SavedBid({
             {busy === 'sending' ? 'Confirm in wallet' : 'Reveal bid'}
           </button>
         </>
+      )}
+      <div className="flex flex-wrap items-center gap-14">
+        {validSecret && (
+          <button
+            className={textButton}
+            type="button"
+            onClick={() => downloadBackup(id, validSecret)}
+          >
+            <Download width={16} height={16} aria-hidden /> Download backup
+          </button>
+        )}
+        {!validSecret && (
+          <label
+            className={`${textButton} focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-accent-ink`}
+          >
+            <Upload width={16} height={16} aria-hidden /> Restore backup
+            <input
+              type="file"
+              className="absolute inset-0 w-full cursor-pointer opacity-0"
+              accept=".json,application/json"
+              aria-label="Restore bid backup"
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                event.target.value = ''
+                if (file) void importBackup(file)
+              }}
+            />
+          </label>
+        )}
+      </div>
+      {temporary && (
+        <p role="status" className="text-[13px] text-muted">
+          Keep the backup file. You’ll need it again if you leave this page
+        </p>
+      )}
+      {importError && (
+        <ErrorNotice message={importError} onDismiss={() => setImportError(undefined)} />
       )}
       <TransactionFeedback transaction={transaction} />
     </div>

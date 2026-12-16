@@ -28,6 +28,7 @@ export const auctionAbi = parseAbi([
   'function getBid(uint256 auctionId, address bidder) view returns (Bid)',
   'function claimableEth(uint256 auctionId, address account) view returns (uint256)',
   'function computeCommitment(uint256 auctionId, address bidder, uint256 amount, bytes32 salt) view returns (bytes32)',
+  'function createAuction(uint256 tokenId, uint256 biddingDuration, uint256 revealDuration) returns (uint256)',
   'function commitBid(uint256 auctionId, bytes32 commitment) payable',
   'function revealBid(uint256 auctionId, uint256 amount, bytes32 salt) payable',
   'function finalize(uint256 auctionId)',
@@ -58,7 +59,15 @@ export const auctionAbi = parseAbi([
   'error EthTransferFailed()',
 ])
 
-export const collectionAbi = parseAbi(['function tokenURI(uint256 tokenId) view returns (string)'])
+export const collectionAbi = parseAbi([
+  'function totalMinted() view returns (uint256)',
+  'function balanceOf(address owner) view returns (uint256)',
+  'function ownerOf(uint256 tokenId) view returns (address)',
+  'function tokenURI(uint256 tokenId) view returns (string)',
+  'function getApproved(uint256 tokenId) view returns (address)',
+  'function isApprovedForAll(address owner, address operator) view returns (bool)',
+  'function approve(address to, uint256 tokenId)',
+])
 
 export function getAuctionContract() {
   if (!auctionAddress) {

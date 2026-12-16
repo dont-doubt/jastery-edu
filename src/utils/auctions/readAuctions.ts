@@ -215,3 +215,29 @@ export async function readAuctionDetails(id: bigint, account?: Address) {
 }
 
 export type AuctionDetails = Awaited<ReturnType<typeof readAuctionDetails>>
+
+export async function readOwnedNfts(account: Address) {
+  const [[collection, bond], block] = await Promise.all([
+    readAuctionSettings(),
+    publicClient.getBlock(),
+  ])
+  const nftContract = { address: collection, abi: collectionAbi, blockNumber: block.number }
+  const [balance, count] = await Promise.all([
+    publicClient.readContract({ ...nftContract, functionName: 'balanceOf', args: [account] }),
+    publicClient.readContract({ ...nftContract, functionName: 'totalMinted' }),
+  ])
+  if (balance === 0n) return { collection, bond, tokens: [] }
+  const ids = Array.from({ length: Number(count) }, (_, index) => BigInt(index) + 1n)
+  const tokens = await Promise.all(
+    ids.map(async (id) => {
+      const owner = await publicClient.readContract({
+        ...nftContract,
+        functionName: 'ownerOf',
+        args: [id],
+      })
+      if (!isAddressEqual(owner, account)) return null
+      return readNft(collection, id).catch((): Nft => ({ id, name: `Lot #${id}` }))
+    }),
+  )
+  return { collection, bond, tokens: tokens.filter((token) => token !== null) }
+}

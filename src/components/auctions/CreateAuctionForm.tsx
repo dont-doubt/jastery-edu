@@ -198,6 +198,11 @@ export default function CreateAuctionForm({
             ))}
           </select>
         </label>
+        {!selected && selectedId && (
+          <p role="status" className="text-[14px] text-muted">
+            Choose another NFT. This one is no longer in your wallet
+          </p>
+        )}
         <div className="grid grid-cols-2 gap-14">
           <WindowInput
             label="Bidding window"

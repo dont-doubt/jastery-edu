@@ -19,8 +19,8 @@ export default function AuctionSettlement({
   refresh: () => void
 }) {
   const { auction, claimable } = details
-  const transaction = useTransaction(refresh)
-  const { blocked, busy, run } = transaction
+  const transaction = useTransaction({ account, scope: `lot:${auction.id}`, onConfirmed: refresh })
+  const { blocked, busy, record, run } = transaction
   const canClaim = canClaimNft(auction, account)
 
   async function submit(action: 'finalize' | 'claimNft' | 'withdraw') {
@@ -34,7 +34,7 @@ export default function AuctionSettlement({
     })
   }
 
-  if (auction.finalized && !canClaim && !claimable && !busy) {
+  if (auction.finalized && !canClaim && !claimable && !record && !busy) {
     return <p className="text-[13px] text-muted">Nothing to claim or withdraw</p>
   }
 

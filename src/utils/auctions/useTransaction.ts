@@ -1,31 +1,175 @@
 'use client'
 
-import { useState } from 'react'
-import type { Hash } from 'viem'
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
+import type { Address, Hash, TransactionReceipt } from 'viem'
+import { auctionAddress, auctionChain } from './contracts'
+import {
+  listingAfterReceipt,
+  parseTransactionRecord,
+  type ListingDraft,
+  type TransactionRecord,
+} from './transactionRecord'
 import { checkContractTransaction, describeWalletError } from './wallet'
 
-export function useTransaction(onConfirmed: () => void) {
-  const [busy, setBusy] = useState<'sending' | 'checking'>()
-  const [error, setError] = useState<string>()
+type Broadcast = { hash: Hash; listing?: ListingDraft }
+type Result = { status: 'confirmed' | 'reverted' | 'failed'; message?: string }
 
-  async function run(send: () => Promise<{ hash: Hash }>) {
-    if (busy) return
-    setBusy('sending')
-    setError(undefined)
-    try {
-      const { hash } = await send()
-      setBusy('checking')
-      const result = await checkContractTransaction(hash, 45000)
-      if (!result) throw new Error('Still waiting for confirmation')
-      if (result.replaced || result.receipt.status !== 'success')
-        throw new Error('Transaction failed')
-      onConfirmed()
-    } catch (cause) {
-      setError(describeWalletError(cause))
-    } finally {
-      setBusy(undefined)
+const transactionEvent = 'jastery:transactions'
+const fallbackRecords = new Map<string, string | null>()
+type Operation = 'sending' | 'checking'
+const operations = new Map<string, Operation>()
+
+function setOperation(key: string, operation?: Operation) {
+  if (operation) operations.set(key, operation)
+  else operations.delete(key)
+  window.dispatchEvent(new Event(transactionEvent))
+}
+
+function subscribe(onChange: () => void) {
+  window.addEventListener('storage', onChange)
+  window.addEventListener(transactionEvent, onChange)
+  return () => {
+    window.removeEventListener('storage', onChange)
+    window.removeEventListener(transactionEvent, onChange)
+  }
+}
+
+function read(key: string) {
+  if (fallbackRecords.has(key)) return fallbackRecords.get(key) ?? null
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function write(key: string, record: TransactionRecord | null) {
+  const value = record ? JSON.stringify(record) : null
+  try {
+    if (value) localStorage.setItem(key, value)
+    else localStorage.removeItem(key)
+    fallbackRecords.delete(key)
+  } catch {
+    fallbackRecords.set(key, value)
+  }
+  window.dispatchEvent(new Event(transactionEvent))
+}
+
+export function useTransaction({
+  account,
+  scope,
+  onConfirmed,
+}: {
+  account: Address
+  scope: string
+  onConfirmed?: (receipt: TransactionReceipt) => void
+}) {
+  const rpc = auctionChain.rpcUrls.default.http[0]
+  const key = `jastery:tx:v1:${auctionChain.id}:${rpc}:${auctionAddress}:${account.toLowerCase()}:${scope}`
+  const stored = useSyncExternalStore(
+    subscribe,
+    () => read(key),
+    () => null,
+  )
+  const record = parseTransactionRecord(stored)
+  const activeKey = useRef<string>(null)
+  const busy = useSyncExternalStore(
+    subscribe,
+    () => operations.get(key),
+    () => undefined,
+  )
+  const [result, setResult] = useState<Result>()
+
+  useEffect(() => {
+    activeKey.current = key
+    return () => {
+      activeKey.current = null
+    }
+  }, [key])
+
+  async function check(broadcast: Broadcast, timeout: number) {
+    const outcome = await checkContractTransaction(broadcast.hash, timeout).catch(() => null)
+    if (!outcome) {
+      return
+    }
+
+    const current = parseTransactionRecord(read(key))
+    if (current?.status !== 'broadcast' || current.hash !== broadcast.hash) return
+    const confirmed = !outcome.replaced && outcome.receipt.status === 'success'
+    const listing = listingAfterReceipt({ status: 'broadcast', ...broadcast }, confirmed)
+    write(key, listing)
+
+    if (!confirmed) {
+      if (activeKey.current === key) {
+        setResult({
+          status: 'reverted',
+          message: outcome.replaced
+            ? 'The wallet cancelled or replaced this transaction.'
+            : 'The transaction was mined but reverted.',
+        })
+      }
+      return
+    }
+
+    if (!listing && activeKey.current === key) {
+      setResult({ status: 'confirmed' })
+      onConfirmed?.(outcome.receipt)
     }
   }
 
-  return { busy, blocked: !!busy, error, run, dismissError: () => setError(undefined) }
+  async function run(action: () => Promise<Broadcast>, continuing = false) {
+    const current = parseTransactionRecord(read(key))
+    if (operations.has(key) || current?.status === 'broadcast') return
+    if ((current?.status === 'ready') !== continuing) return
+    setOperation(key, 'sending')
+    setResult(undefined)
+    try {
+      const broadcast = await action()
+      setOperation(key, 'checking')
+      write(key, { status: 'broadcast', ...broadcast })
+      await check(broadcast, 45_000)
+    } catch (cause) {
+      if (activeKey.current === key) {
+        setResult({ status: 'failed', message: describeWalletError(cause) })
+      }
+    } finally {
+      setOperation(key)
+    }
+  }
+
+  async function recheck() {
+    const current = parseTransactionRecord(read(key))
+    if (operations.has(key) || current?.status !== 'broadcast') return
+    setOperation(key, 'checking')
+    try {
+      await check(current, 8_000)
+    } finally {
+      setOperation(key)
+    }
+  }
+
+  const pendingHash = record?.status === 'broadcast' ? record.hash : undefined
+  const resumeTracking = useEffectEvent(() => void recheck())
+
+  useEffect(() => {
+    if (pendingHash) resumeTracking()
+  }, [key, pendingHash])
+
+  function discardListing() {
+    if (!operations.has(key) && parseTransactionRecord(read(key))?.status === 'ready') {
+      write(key, null)
+      setResult(undefined)
+    }
+  }
+
+  return {
+    busy,
+    result,
+    record,
+    blocked: !!busy || !!record,
+    run,
+    recheck,
+    discardListing,
+    dismissError: () => setResult((current) => (current?.message ? undefined : current)),
+  }
 }

@@ -2,12 +2,28 @@
 
 import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
-import { encodeFunctionData, formatEther, isAddressEqual, type Address } from 'viem'
+import {
+  encodeFunctionData,
+  formatEther,
+  isAddressEqual,
+  parseEventLogs,
+  type Address,
+  type TransactionReceipt,
+} from 'viem'
 import { collectionAbi, getAuctionContract, publicClient } from '@/utils/auctions/contracts'
 import type { readOwnedNfts } from '@/utils/auctions/readAuctions'
+import { parseWindow, type ListingDraft } from '@/utils/auctions/transactionRecord'
 import { useTransaction } from '@/utils/auctions/useTransaction'
-import { checkContractTransaction, sendContractTransaction } from '@/utils/auctions/wallet'
-import { amountField, auctionNote, emptyPanel, fieldLabel, primaryButton } from '@/utils/styles'
+import { sendContractTransaction } from '@/utils/auctions/wallet'
+import {
+  actionPanel,
+  amountField,
+  auctionNote,
+  emptyPanel,
+  fieldLabel,
+  primaryButton,
+  textButton,
+} from '@/utils/styles'
 import AuctionArtwork from './AuctionArtwork'
 import TransactionFeedback from './TransactionFeedback'
 
@@ -53,16 +69,24 @@ export default function CreateAuctionForm({
   const [biddingMinutes, setBiddingMinutes] = useState('15')
   const [revealMinutes, setRevealMinutes] = useState('5')
   const router = useRouter()
-  const transaction = useTransaction(() => router.push('/'))
-  const { blocked, busy, run, dismissError } = transaction
+  const transaction = useTransaction({ account, scope: 'listing', onConfirmed: openAuction })
+  const { blocked, busy, record, run, dismissError } = transaction
   const selected = inventory.tokens.find((token) => token.id.toString() === selectedId)
 
   const { collection, bond } = inventory
 
-  async function submitListing(tokenId: bigint) {
+  function openAuction(receipt: TransactionReceipt) {
+    const { abi, address } = getAuctionContract()
+    const logs = receipt.logs.filter((log) => isAddressEqual(log.address, address))
+    const [auction] = parseEventLogs({ abi, eventName: 'AuctionCreated', logs })
+    router.push(auction ? `/auctions/${auction.args.auctionId}` : '/')
+  }
+
+  async function submitListing(listing: ListingDraft) {
     const { address, abi } = getAuctionContract()
-    const biddingDuration = BigInt(biddingMinutes) * 60n
-    const revealDuration = BigInt(revealMinutes) * 60n
+    const tokenId = BigInt(listing.tokenId)
+    const biddingDuration = parseWindow(listing.biddingMinutes)
+    const revealDuration = parseWindow(listing.revealMinutes)
     const [approved, approvedForAll] = await Promise.all([
       publicClient.readContract({
         address: collection,
@@ -84,10 +108,7 @@ export default function CreateAuctionForm({
         args: [address, tokenId],
       })
       const broadcast = await sendContractTransaction(account, collection, approval)
-      const approvalResult = await checkContractTransaction(broadcast.hash, 45000)
-      if (approvalResult.replaced || approvalResult.receipt.status !== 'success') {
-        throw new Error('NFT approval failed')
-      }
+      return { ...broadcast, listing }
     }
     const data = encodeFunctionData({
       abi,
@@ -101,7 +122,46 @@ export default function CreateAuctionForm({
     event.preventDefault()
     if (!selected) return
     const tokenId = selected.id
-    await run(() => submitListing(tokenId))
+    const listing = { tokenId: tokenId.toString(), biddingMinutes, revealMinutes }
+    await run(() => submitListing(listing))
+  }
+
+  if (record) {
+    const draft = record.status === 'ready' ? record.listing : undefined
+    const available =
+      draft && inventory.tokens.some((token) => token.id.toString() === draft.tokenId)
+    return (
+      <div className={actionPanel}>
+        {draft && (
+          <>
+            <p className={auctionNote}>
+              {available
+                ? `NFT #${draft.tokenId} draft. Bidding lasts ${draft.biddingMinutes} min, followed by ${draft.revealMinutes} min to reveal bids`
+                : `NFT #${draft.tokenId} is no longer in this wallet. Discard the draft to choose another NFT`}
+            </p>
+            {available && (
+              <button
+                type="button"
+                className={`${primaryButton} h-46 w-full`}
+                disabled={!!busy}
+                onClick={() => void run(() => submitListing(draft), true)}
+              >
+                {busy === 'sending' ? 'Confirm in wallet' : 'Continue listing'}
+              </button>
+            )}
+            <button
+              type="button"
+              className={textButton}
+              disabled={!!busy}
+              onClick={transaction.discardListing}
+            >
+              Discard draft
+            </button>
+          </>
+        )}
+        <TransactionFeedback transaction={transaction} />
+      </div>
+    )
   }
 
   if (!inventory.tokens.length) {

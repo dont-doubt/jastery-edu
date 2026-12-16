@@ -204,8 +204,8 @@ export default function BidActions({
 }) {
   const [value, setValue] = useState('')
   const id = details.auction.id
-  const transaction = useTransaction(refresh)
-  const { run, blocked, busy, dismissError } = transaction
+  const transaction = useTransaction({ account, scope: `lot:${id}`, onConfirmed: refresh })
+  const { run, blocked, busy, dismissError, record } = transaction
 
   if (details.bid?.amount) {
     return (
@@ -230,7 +230,7 @@ export default function BidActions({
   if (phase === 'reveal') {
     return (
       <div className={actionPanel}>
-        <p>You didn’t bid on this lot</p>
+        {record?.status !== 'broadcast' && <p>You didn’t bid on this lot</p>}
         <TransactionFeedback transaction={transaction} />
       </div>
     )

@@ -2,8 +2,11 @@
 
 import { useState } from 'react'
 import { MediaImage } from 'iconoir-react'
-import Image from 'next/image'
+import Image, { getImageProps } from 'next/image'
+import { preload } from 'react-dom'
 import type { LotNft } from '@/utils/auctions/readAuctions'
+
+export const featuredArtworkSizes = '(max-width: 720px) 100vw, 62vw'
 
 function imageSource(image: string | undefined) {
   if (!image) return
@@ -11,15 +14,37 @@ function imageSource(image: string | undefined) {
   if (image.startsWith('https://') || image.startsWith('data:image/')) return image
 }
 
+export function preloadFeaturedArtwork(image: string | undefined) {
+  const source = imageSource(image)
+  if (!source || source.startsWith('data:')) return
+
+  const { props } = getImageProps({
+    src: source,
+    alt: '',
+    fill: true,
+    sizes: featuredArtworkSizes,
+    unoptimized: !source.startsWith('/'),
+  })
+
+  preload(props.src, {
+    as: 'image',
+    imageSrcSet: props.srcSet,
+    imageSizes: props.sizes,
+    fetchPriority: 'low',
+  })
+}
+
 export default function AuctionArtwork({
   nft,
   aboveFold = false,
   sizes = '(max-width: 720px) 100vw, 52vw',
+  showFallbackLabel = true,
   className = 'aspect-3/2 rounded-xl',
 }: {
   nft: LotNft
   aboveFold?: boolean
   sizes?: string
+  showFallbackLabel?: boolean
   className?: string
 }) {
   const source = imageSource(nft.image)
@@ -46,7 +71,7 @@ export default function AuctionArtwork({
           aria-label={`Artwork unavailable for ${nft.name}`}
         >
           <MediaImage strokeWidth={1.25} width={32} height={32} aria-hidden />
-          <span aria-hidden>Artwork unavailable</span>
+          {showFallbackLabel && <span aria-hidden>Artwork unavailable</span>}
         </div>
       )}
     </div>

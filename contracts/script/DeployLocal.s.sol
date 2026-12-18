@@ -18,6 +18,12 @@ contract DeployLocal is Script {
         uint256 revealDuration;
     }
 
+    struct CatalogLot {
+        uint256 biddingDuration;
+        uint256 revealDuration;
+        string tokenUri;
+    }
+
     function run() external returns (JasteryAuction auction) {
         require(block.chainid == 31337, "DeployLocal requires Anvil chain 31337");
 
@@ -104,7 +110,22 @@ contract DeployLocal is Script {
             )
         );
 
+        addCatalog(collection, auction, seller);
         vm.stopBroadcast();
+    }
+
+    function addCatalog(DemoCollection collection, JasteryAuction auction, address seller) private {
+        string memory catalogJson = vm.envOr("JASTERY_DEMO_CATALOG", string("[]"));
+        CatalogLot[] memory catalog = abi.decode(vm.parseJson(catalogJson), (CatalogLot[]));
+        if (catalog.length == 0) return;
+
+        collection.setApprovalForAll(address(auction), true);
+        for (uint256 i = 0; i < catalog.length; i++) {
+            CatalogLot memory lot = catalog[i];
+            uint256 tokenId = collection.mint(seller, lot.tokenUri);
+            auction.createAuction(tokenId, lot.biddingDuration, lot.revealDuration);
+        }
+        collection.setApprovalForAll(address(auction), false);
     }
 
     function addLot(DemoCollection collection, JasteryAuction auction, address seller, Lot memory lot)

@@ -5,7 +5,7 @@ import { parseEnv } from 'node:util'
 import { createPublicClient, getAddress, parseEther } from 'viem'
 import { foundry } from 'viem/chains'
 import { localAnvil } from './anvil.mjs'
-import { auctions, demoBidSalt } from './fixtures.mjs'
+import { createDemoFixtures, demoBidSalt } from './fixtures.mjs'
 
 async function exportBid() {
   const lotId = process.argv[2] ?? '2'
@@ -13,7 +13,7 @@ async function exportBid() {
     throw new Error('Usage: pnpm demo:backup [positive lot ID]')
   }
   const id = BigInt(lotId)
-  const lot = auctions.find((auction) => auction.id === id)
+  const lot = createDemoFixtures().auctions.find((auction) => auction.id === id)
   const fixture = lot?.bids.find(([, , revealed]) => !revealed)
   if (!fixture) throw new Error(`No sealed demo bid for lot ${id}.`)
   const [accountIndex, amountEth] = fixture

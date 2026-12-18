@@ -1,0 +1,242 @@
+[
+  {
+    "name": "Water Lilies",
+    "description": "Claude Monet’s late oil painting of the water garden at Giverny, made around 1915–26. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/monet-water-lilies.jpg",
+    "source": "https://clevelandart.org/art/1960.81"
+  },
+  {
+    "name": "Diné Wearing Blanket",
+    "description": "A wool tapestry-woven wearing blanket from around 1875–80. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/dine-wearing-blanket.jpg",
+    "source": "https://clevelandart.org/art/1921.556"
+  },
+  {
+    "name": "The Steerage",
+    "description": "Alfred Stieglitz’s 1907 photograph of passengers on the decks of a transatlantic ship, reproduced as a photogravure. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/stieglitz-the-steerage.jpg",
+    "source": "https://clevelandart.org/art/2019.22"
+  },
+  {
+    "name": "Clutha Glass Vase",
+    "description": "Christopher Dresser’s glass vase, made by James Couper and Sons around 1895. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/dresser-clutha-glass-vase.jpg",
+    "source": "https://clevelandart.org/art/1991.103"
+  },
+  {
+    "name": "Panathenaic Prize Amphora",
+    "description": "A terracotta prize vessel by the Euphiletos Painter, made around 530 BCE. Image: The Met (CC0).",
+    "image": "/demo/panathenaic-prize-amphora.jpg",
+    "source": "https://www.metmuseum.org/art/collection/search/248902"
+  },
+  {
+    "name": "Lorenzaccio",
+    "description": "Alphonse Mucha’s color-lithograph theater poster for Lorenzaccio, made between 1896 and 1900. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/mucha-lorenzaccio.jpg",
+    "source": "https://clevelandart.org/art/1973.1018"
+  },
+  {
+    "name": "The Houses of Parliament on Fire",
+    "description": "J. M. W. Turner’s 1835 painting of the October 1834 fire at the Houses of Parliament. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/turner-burning-parliament.jpg",
+    "source": "https://clevelandart.org/art/1942.647"
+  },
+  {
+    "name": "Locomotive",
+    "description": "John Stuart’s albumen photograph of a locomotive, made around the 1880s. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/stuart-locomotive.jpg",
+    "source": "https://clevelandart.org/art/1991.276"
+  },
+  {
+    "name": "Embroidered Nō Costume",
+    "description": "A Japanese performance costume embroidered with flowering trees in silk and applied gold, made between 1675 and 1699. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/no-costume-blossoming-trees.jpg",
+    "source": "https://clevelandart.org/art/1974.36"
+  },
+  {
+    "name": "Hinds House Window",
+    "description": "A leaded-glass window by Tiffany Glass & Decorating Company, made around 1900. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/tiffany-hinds-house-window.jpg",
+    "source": "https://clevelandart.org/art/1966.432"
+  },
+  {
+    "name": "Hatshepsut in a Khat Headdress",
+    "description": "A diorite portrait of Hatshepsut wearing a khat headdress, carved around 1473–1458 BCE. Image: The Met (CC0).",
+    "image": "/demo/hatshepsut-khat-headdress.jpg",
+    "source": "https://www.metmuseum.org/art/collection/search/547761"
+  },
+  {
+    "name": "Melencolia I",
+    "description": "Albrecht Dürer’s 1514 engraving, with a winged figure surrounded by instruments and geometric objects. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/durer-melencolia.jpg",
+    "source": "https://clevelandart.org/art/1926.211"
+  },
+  {
+    "name": "Tulip",
+    "description": "An 1875 William Morris design rendered in roller-printed cotton. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/morris-tulip-textile.jpg",
+    "source": "https://clevelandart.org/art/1937.579"
+  },
+  {
+    "name": "The Thinker",
+    "description": "Auguste Rodin’s bronze sculpture of a seated figure in contemplation, dated 1880–81. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/rodin-the-thinker.jpg",
+    "source": "https://clevelandart.org/art/1917.42"
+  },
+  {
+    "name": "After the Bath",
+    "description": "Mary Cassatt’s 1901 pastel of an intimate moment after bathing. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/cassatt-after-the-bath.jpg",
+    "source": "https://clevelandart.org/art/1920.379"
+  },
+  {
+    "name": "Notre-Dame, Paris",
+    "description": "Édouard Baldus’s early photograph of Notre-Dame, printed on salted paper in 1852–53. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/baldus-notre-dame.jpg",
+    "source": "https://clevelandart.org/art/1991.35"
+  },
+  {
+    "name": "Celadon Vase with Lotus and Bamboo",
+    "description": "A fourteenth-century celadon vessel with inlaid lotus, plum and bamboo designs. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/celadon-vase-lotus-bamboo.jpg",
+    "source": "https://clevelandart.org/art/1918.471"
+  },
+  {
+    "name": "La Goulue and Her Sister",
+    "description": "Henri de Toulouse-Lautrec’s 1892 lithograph of La Goulue and her sister at the Moulin Rouge. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/lautrec-la-goulue-sister.jpg",
+    "source": "https://clevelandart.org/art/1923.213"
+  },
+  {
+    "name": "The Death of Socrates",
+    "description": "Jacques-Louis David’s 1787 painting of Socrates in the moments before his death. Image: The Met (CC0).",
+    "image": "/demo/david-death-of-socrates.jpg",
+    "source": "https://www.metmuseum.org/art/collection/search/436105"
+  },
+  {
+    "name": "Suzani with Floral Sprays",
+    "description": "An embroidered suzani made between 1800 and 1850, with silk stitching on joined strips of cotton. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/suzani-floral-sprays.jpg",
+    "source": "https://clevelandart.org/art/2016.89"
+  },
+  {
+    "name": "Julia Jackson",
+    "description": "Julia Margaret Cameron’s 1867 portrait of Julia Jackson, printed on albumen paper. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/cameron-julia-jackson.jpg",
+    "source": "https://clevelandart.org/art/2015.15"
+  },
+  {
+    "name": "Oriental Poppies",
+    "description": "Alphonse Mucha’s botanical lithograph for Documents Décoratifs, published around 1901–02. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/mucha-oriental-poppies.jpg",
+    "source": "https://clevelandart.org/art/1969.236"
+  },
+  {
+    "name": "Wine Cup with Children at Play",
+    "description": "A porcelain cup made during the Chenghua reign with underglaze blue and overglaze enamels. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/wine-cup-children-at-play.jpg",
+    "source": "https://clevelandart.org/art/1957.61"
+  },
+  {
+    "name": "Horus Falcon",
+    "description": "A cast bronze falcon representing Horus, dating to the late centuries of ancient Egyptian rule. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/egyptian-horus-falcon.jpg",
+    "source": "https://clevelandart.org/art/1940.615"
+  },
+  {
+    "name": "Night Rain at Karasaki",
+    "description": "Utagawa Hiroshige’s color woodblock print from Eight Views of Ōmi, made around 1835. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/hiroshige-night-rain-karasaki.jpg",
+    "source": "https://clevelandart.org/art/1985.312"
+  },
+  {
+    "name": "May Milton",
+    "description": "A color-lithograph poster by Henri de Toulouse-Lautrec, made in 1895 for the dancer May Milton. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/lautrec-may-milton.jpg",
+    "source": "https://clevelandart.org/art/1952.10"
+  },
+  {
+    "name": "Frieze of Dancers",
+    "description": "Edgar Degas’s grouping of ballet dancers, painted in oil around 1895. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/degas-frieze-of-dancers.jpg",
+    "source": "https://clevelandart.org/art/1946.83"
+  },
+  {
+    "name": "Embroidered Raffia Pile Cloth",
+    "description": "A twentieth-century Kuba textile worked in dyed raffia with an embroidered pile. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/kuba-embroidered-raffia.jpg",
+    "source": "https://clevelandart.org/art/1991.224"
+  },
+  {
+    "name": "Prisoners on a Projecting Platform",
+    "description": "Plate ten of Giovanni Battista Piranesi’s Imaginary Prisons series, first made around 1749–50. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/piranesi-projecting-platform.jpg",
+    "source": "https://clevelandart.org/art/1941.26.8"
+  },
+  {
+    "name": "Jack-in-the-Pulpit Vase",
+    "description": "A blown-glass vase shaped like a flower, made by the Quezal Art Glass and Decorating Company around 1900–20. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/quezal-jack-in-the-pulpit.jpg",
+    "source": "https://clevelandart.org/art/2019.244"
+  },
+  {
+    "name": "Blue-and-White Square Bottle",
+    "description": "A square porcelain bottle with underglaze cobalt decoration, made around 1628–1722. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/blue-white-square-bottle.jpg",
+    "source": "https://clevelandart.org/art/2018.293"
+  },
+  {
+    "name": "Sudden Shower over Shin-Ōhashi Bridge",
+    "description": "Utagawa Hiroshige’s 1857 print of pedestrians caught in rain on a bridge, from One Hundred Famous Views of Edo. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/hiroshige-sudden-shower.jpg",
+    "source": "https://clevelandart.org/art/1921.318"
+  },
+  {
+    "name": "Fight Between a Tiger and a Buffalo",
+    "description": "Henri Rousseau’s 1908 jungle painting depicts two animals fighting in dense foliage. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/rousseau-tiger-and-buffalo.jpg",
+    "source": "https://clevelandart.org/art/1949.186"
+  },
+  {
+    "name": "Feathered Serpent",
+    "description": "A stone carving of Quetzalcoatl made during the Mexica period, 1325–1521. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/mexica-feathered-serpent.jpg",
+    "source": "https://clevelandart.org/art/1941.46"
+  },
+  {
+    "name": "Peregrine Falcons",
+    "description": "John James Audubon painted this pair of peregrine falcons in oil around 1827. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/audubon-peregrine-falcons.jpg",
+    "source": "https://clevelandart.org/art/1964.351"
+  },
+  {
+    "name": "Frogs and Lily Pads Vase",
+    "description": "René Lalique’s glass vase with frogs and aquatic plants, designed around 1909–12. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/lalique-frogs-lily-pads.jpg",
+    "source": "https://clevelandart.org/art/2007.180"
+  },
+  {
+    "name": "Chrysanthemum Lacquer Box",
+    "description": "A Japanese lacquered wooden cosmetics box with chrysanthemum motifs from the early fourteenth century. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/chrysanthemum-lacquer-box.jpg",
+    "source": "https://clevelandart.org/art/1963.513"
+  },
+  {
+    "name": "Rue de la Montagne-Sainte-Geneviève",
+    "description": "Eugène Atget photographed this Paris street in 1898 and printed it as a gold-toned albumen print. Image: Cleveland Museum of Art (CC0).",
+    "image": "/demo/atget-montagne-sainte-genevieve.jpg",
+    "source": "https://clevelandart.org/art/1985.115"
+  },
+  {
+    "name": "Wheat Field with Cypresses",
+    "description": "Vincent van Gogh’s 1889 painting of a wheat field and cypresses near Saint-Rémy. Image: The Met (CC0).",
+    "image": "/demo/van-gogh-wheat-field-cypresses.jpg",
+    "source": "https://www.metmuseum.org/art/collection/search/436535"
+  },
+  {
+    "name": "The Great Wave off Kanagawa",
+    "description": "Hokusai’s color woodblock print of boats beneath a breaking wave, from Thirty-Six Views of Mount Fuji. Image: The Met (CC0).",
+    "image": "/demo/hokusai-great-wave-kanagawa.jpg",
+    "source": "https://www.metmuseum.org/art/collection/search/45434"
+  }
+]

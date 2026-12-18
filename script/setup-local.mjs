@@ -11,7 +11,7 @@ import {
 } from 'viem'
 import { foundry } from 'viem/chains'
 import { localAnvil } from './demo/anvil.mjs'
-import { auctions, demoBidSalt } from './demo/fixtures.mjs'
+import { createDemoFixtures, demoBidSalt } from './demo/fixtures.mjs'
 
 const contractsPath = fileURLToPath(new URL('../contracts/', import.meta.url))
 const envFile = new URL('../.env.local', import.meta.url)
@@ -45,12 +45,14 @@ async function setup() {
   const accounts = await wallet.getAddresses()
   if (accounts.length < 4) throw new Error('Start Anvil with at least four unlocked demo accounts.')
 
+  const { listings, auctions } = createDemoFixtures()
   const deploy = spawnSync(
     process.env.JASTERY_FORGE ?? 'forge',
     ['script', 'script/DeployLocal.s.sol:DeployLocal', '--rpc-url', rpc.href, '--broadcast'],
     {
       cwd: contractsPath,
       stdio: 'inherit',
+      env: { ...process.env, JASTERY_DEMO_CATALOG: JSON.stringify(listings) },
     },
   )
   if (deploy.error) throw deploy.error
@@ -66,7 +68,8 @@ async function setup() {
   const { abi } = JSON.parse(await readFile(auctionArtifact, 'utf8'))
   const contract = { address: auction.contractAddress, abi }
   const count = await publicClient.readContract({ ...contract, functionName: 'auctionCount' })
-  if (count !== 5n) throw new Error('Expected five auctions from DeployLocal.')
+  if (count !== auctions.at(-1).id)
+    throw new Error('Deployed auction IDs do not match the demo catalog.')
   await seedAuctionPhases(contract, publicClient, wallet, testClient, accounts, auctions)
 
   await updateEnv({
@@ -78,7 +81,7 @@ async function setup() {
 
 async function seedAuctionPhases(contract, publicClient, wallet, testClient, accounts, auctions) {
   const [seller] = accounts
-  const stagedAuctions = auctions.filter(({ phase }) => phase !== 'open')
+  const stagedAuctions = auctions.filter(({ phase }) => phase !== 'open' && phase !== 'long')
   const [bond, stagedTimings] = await Promise.all([
     publicClient.readContract({ ...contract, functionName: 'bondAmount' }),
     Promise.all(
@@ -94,11 +97,30 @@ async function seedAuctionPhases(contract, publicClient, wallet, testClient, acc
     ),
   ])
 
-  async function sendTransactions(functionName, transactions) {
+  async function sendWave(functionName, transactions) {
+    const transactionsByAccount = new Map()
     for (const transaction of transactions) {
-      const hash = await wallet.writeContract({ ...contract, functionName, ...transaction })
-      const receipt = await publicClient.waitForTransactionReceipt({ hash })
-      if (receipt.status !== 'success') throw new Error('Demo transaction failed: ' + functionName)
+      const { account } = transaction
+      if (!transactionsByAccount.has(account)) transactionsByAccount.set(account, [])
+      transactionsByAccount.get(account).push(transaction)
+    }
+
+    const submitted = await Promise.all(
+      [...transactionsByAccount.values()].map(async (pending) => {
+        const hashes = []
+        for (const transaction of pending) {
+          hashes.push(await wallet.writeContract({ ...contract, functionName, ...transaction }))
+        }
+        return hashes
+      }),
+    )
+    const receipts = await Promise.all(
+      submitted
+        .flat()
+        .map((hash) => publicClient.waitForTransactionReceipt({ hash, timeout: 30_000 })),
+    )
+    if (receipts.some((receipt) => receipt.status !== 'success')) {
+      throw new Error(`Could not seed ${functionName}.`)
     }
   }
 
@@ -125,7 +147,7 @@ async function seedAuctionPhases(contract, publicClient, wallet, testClient, acc
     ),
   )
 
-  await sendTransactions(
+  await sendWave(
     'commitBid',
     bids.map(({ account, id, commitment }) => ({
       account,
@@ -135,7 +157,7 @@ async function seedAuctionPhases(contract, publicClient, wallet, testClient, acc
   )
 
   await advanceTo(lastDeadline(stagedTimings, 'biddingEndsAt'))
-  await sendTransactions(
+  await sendWave(
     'revealBid',
     bids
       .filter((bid) => bid.reveal)
@@ -148,12 +170,14 @@ async function seedAuctionPhases(contract, publicClient, wallet, testClient, acc
 
   const ended = stagedTimings.filter(({ phase }) => phase !== 'revealing')
   await advanceTo(lastDeadline(ended, 'revealEndsAt'))
-  await sendTransactions(
+  await sendWave(
     'finalize',
-    ended.map(({ id }) => ({
-      account: seller,
-      args: [id],
-    })),
+    ended
+      .filter(({ phase }) => phase !== 'ready')
+      .map(({ id }) => ({
+        account: seller,
+        args: [id],
+      })),
   )
 }
 

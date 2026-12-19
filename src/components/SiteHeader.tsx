@@ -29,6 +29,12 @@ export default function SiteHeader() {
             Auctions
           </Link>
           <Link
+            href="/my-auctions"
+            className="text-[14px] font-semibold text-muted underline-offset-4 hover:text-ink hover:underline max-[760px]:text-[13px]"
+          >
+            My auctions
+          </Link>
+          <Link
             href="/auctions/create"
             className="inline-flex min-h-42 items-center gap-5 text-[14px] font-semibold text-muted underline-offset-4 hover:text-ink hover:underline max-[760px]:text-[13px]"
           >

@@ -2,7 +2,8 @@
 
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
 import type { Address, Hash, TransactionReceipt } from 'viem'
-import { auctionAddress, auctionChain } from './contracts'
+import { auctionAddress, auctionChain, publicClient } from './contracts'
+import { isTransactionMissing } from './transactionLookup'
 import {
   listingAfterReceipt,
   parseTransactionRecord,
@@ -79,6 +80,7 @@ export function useTransaction({
     () => undefined,
   )
   const [result, setResult] = useState<Result>()
+  const [missingHash, setMissingHash] = useState<Hash>()
 
   useEffect(() => {
     activeKey.current = key
@@ -88,8 +90,11 @@ export function useTransaction({
   }, [key])
 
   async function check(broadcast: Broadcast, timeout: number) {
+    if (activeKey.current === key) setMissingHash(undefined)
     const outcome = await checkContractTransaction(broadcast.hash, timeout).catch(() => null)
     if (!outcome) {
+      const missing = await isTransactionMissing(publicClient, broadcast.hash)
+      if (missing && activeKey.current === key) setMissingHash(broadcast.hash)
       return
     }
 
@@ -137,11 +142,21 @@ export function useTransaction({
     }
   }
 
-  async function recheck() {
+  async function recheck(action: 'check' | 'stop' = 'check') {
     const current = parseTransactionRecord(read(key))
     if (operations.has(key) || current?.status !== 'broadcast') return
     setOperation(key, 'checking')
     try {
+      if (action === 'stop' && current.hash === missingHash) {
+        setMissingHash(undefined)
+        const missing = await isTransactionMissing(publicClient, current.hash)
+        const latest = parseTransactionRecord(read(key))
+        if (latest?.status !== 'broadcast' || latest.hash !== current.hash) return
+        if (missing) {
+          write(key, null)
+          return
+        }
+      }
       await check(current, 8_000)
     } finally {
       setOperation(key)
@@ -166,6 +181,7 @@ export function useTransaction({
     busy,
     result,
     record,
+    canStopTracking: record?.status === 'broadcast' && record.hash === missingHash,
     blocked: !!busy || !!record,
     run,
     recheck,

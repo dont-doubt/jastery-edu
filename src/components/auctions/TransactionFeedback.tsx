@@ -9,13 +9,17 @@ export default function TransactionFeedback({
 }: {
   transaction: ReturnType<typeof useTransaction>
 }) {
-  const { busy, result, record, recheck, dismissError } = transaction
+  const { busy, result, record, recheck, dismissError, canStopTracking } = transaction
 
   if (record?.status === 'broadcast') {
     return (
       <>
         <p className="text-[13px] wrap-anywhere text-muted" role="status">
-          {busy === 'checking' ? 'Waiting for confirmation' : 'Still waiting for confirmation'}
+          {busy === 'checking'
+            ? 'Waiting for confirmation'
+            : canStopTracking
+              ? 'Transaction not found. Stopping tracking won’t cancel it'
+              : 'Still waiting for confirmation'}
           <code className="mt-4 block">{record.hash}</code>
         </p>
         {!busy && (
@@ -23,6 +27,11 @@ export default function TransactionFeedback({
             <button type="button" className={textButton} onClick={() => void recheck()}>
               Check confirmation
             </button>
+            {canStopTracking && (
+              <button type="button" className={textButton} onClick={() => void recheck('stop')}>
+                Stop tracking
+              </button>
+            )}
           </div>
         )}
       </>

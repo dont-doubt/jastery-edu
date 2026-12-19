@@ -40,17 +40,21 @@ function CatalogPlaceholder() {
   )
 }
 
+function normalizeSearch(value: string) {
+  return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+}
+
 export default function AuctionsCatalog() {
   const [view, setView] = useState<'active' | 'completed'>('active')
   const [query, setQuery] = useState('')
   const [phaseFilter, setPhaseFilter] = useState<PhaseFilter>('all')
   const { data, error, refresh } = useAuctionQuery(readAuctions, !!auctionAddress, nextAuctionPoll)
-  const terms = query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+  const terms = normalizeSearch(query).match(/[\p{L}\p{N}]+/gu) ?? []
   const searching = terms.length > 0
   const auctions = data?.filter((auction) => {
     if (auction.finalized !== (view === 'completed')) return false
     if (!searching) return true
-    const text = `${auction.nft.name} ${auction.nft.description ?? ''}`.toLowerCase()
+    const text = normalizeSearch(`${auction.nft.name} ${auction.nft.description ?? ''}`)
     return terms.every((term) => text.includes(term))
   })
   const featuredPool =

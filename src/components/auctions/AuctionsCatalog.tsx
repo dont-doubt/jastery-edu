@@ -1,6 +1,6 @@
 'use client'
 
-import { MediaImage } from 'iconoir-react'
+import { MediaImage, Search } from 'iconoir-react'
 import { useState } from 'react'
 import ErrorNotice from '@/components/ErrorNotice'
 import Loading from '@/components/Loading'
@@ -42,28 +42,47 @@ function CatalogPlaceholder() {
 
 export default function AuctionsCatalog() {
   const [view, setView] = useState<'active' | 'completed'>('active')
+  const [query, setQuery] = useState('')
   const [phaseFilter, setPhaseFilter] = useState<PhaseFilter>('all')
   const { data, error, refresh } = useAuctionQuery(readAuctions, !!auctionAddress, nextAuctionPoll)
-  const auctions = data?.filter((auction) => auction.finalized === (view === 'completed'))
+  const terms = query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+  const searching = terms.length > 0
+  const auctions = data?.filter((auction) => {
+    if (auction.finalized !== (view === 'completed')) return false
+    if (!searching) return true
+    const text = `${auction.nft.name} ${auction.nft.description ?? ''}`.toLowerCase()
+    return terms.every((term) => text.includes(term))
+  })
   const featuredPool =
-    view === 'active'
+    !searching && view === 'active'
       ? (auctions?.filter((auction) => {
           const phase = getAuctionPhase(auction)
           return phaseFilter === 'all' ? phase !== 'finalize' : phase === phaseFilter
         }) ?? [])
       : []
-  const staticFeatured = view === 'completed' ? auctions?.[0] : undefined
+  const staticFeatured = !searching && view === 'completed' ? auctions?.[0] : undefined
   const listedAuctions = staticFeatured ? auctions?.slice(1) : auctions
   const splitLayout = !!listedAuctions?.length && (featuredPool.length > 0 || !!staticFeatured)
 
   return (
     <>
-      <header className="mb-24 grid grid-cols-[minmax(0,1fr)_max-content] items-end gap-x-24 gap-y-10 border-b border-line max-[650px]:grid-cols-1">
-        <h1 className="mb-12 wrap-anywhere font-serif text-[clamp(42px,6vw,66px)] font-normal leading-[1.1] tracking-[-.045em]">
+      <header className="mb-24 grid grid-cols-[minmax(0,1fr)_minmax(160px,240px)_max-content] items-end gap-x-24 gap-y-10 border-b border-line max-[650px]:grid-cols-[minmax(0,1fr)_max-content] max-[650px]:gap-x-14">
+        <h1 className="mb-12 wrap-anywhere font-serif text-[clamp(42px,6vw,66px)] font-normal leading-[1.1] tracking-[-.045em] max-[650px]:col-span-full max-[650px]:mb-0">
           Auctions
         </h1>
+        <label className="mb-12 flex min-h-40 min-w-0 items-center gap-8 rounded-md bg-subtle px-10 py-6 text-muted focus-within:outline-1 focus-within:outline-offset-2 focus-within:outline-accent-ink max-[650px]:mb-10 max-[360px]:col-span-full max-[360px]:mb-0">
+          <Search className="shrink-0" width={17} height={17} aria-hidden />
+          <input
+            className="w-full min-w-0 bg-transparent text-[14px] text-ink placeholder:text-muted focus-visible:outline-none"
+            type="search"
+            aria-label="Search auctions"
+            placeholder="Search lots"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
         <div
-          className="flex min-h-40 justify-self-end max-[650px]:justify-self-start gap-24"
+          className="flex min-h-40 justify-self-end gap-24 max-[360px]:col-start-2"
           role="group"
           aria-label="Filter auctions"
         >
@@ -95,7 +114,13 @@ export default function AuctionsCatalog() {
       {!!auctions && auctions.length === 0 && !error && (
         <div className={emptyPanel}>
           <MediaImage width={30} height={30} strokeWidth={1.25} aria-hidden />
-          <p>{view === 'active' ? 'No active auctions yet.' : 'No completed auctions yet.'}</p>
+          <p>
+            {searching
+              ? 'No auctions match your search.'
+              : view === 'active'
+                ? 'No active auctions yet.'
+                : 'No completed auctions yet.'}
+          </p>
         </div>
       )}
       {!!auctions?.length && (
@@ -105,12 +130,19 @@ export default function AuctionsCatalog() {
           {!!featuredPool.length && <FeaturedAuction auctions={featuredPool} />}
           {staticFeatured && <AuctionCard auction={staticFeatured} featured wide={!splitLayout} />}
           {!!listedAuctions?.length && (
-            <section className="grid min-w-0 gap-18" aria-label="All auctions">
-              <h2 className="font-serif text-[24px] font-normal leading-[1.2]">All auctions</h2>
+            <section
+              className="grid min-w-0 gap-18"
+              aria-label={searching ? 'Search results' : 'All auctions'}
+            >
+              <h2 className="font-serif text-[24px] font-normal leading-[1.2]">
+                {searching
+                  ? `${auctions.length} ${auctions.length === 1 ? 'result' : 'results'}`
+                  : 'All auctions'}
+              </h2>
               {view === 'active' ? (
                 <CatalogBrowser
                   auctions={listedAuctions}
-                  filterPhases
+                  filterPhases={!searching}
                   phaseFilter={phaseFilter}
                   setPhaseFilter={setPhaseFilter}
                 />

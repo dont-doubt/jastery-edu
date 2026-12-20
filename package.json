@@ -14,9 +14,11 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
     "test:contracts": "cd contracts && forge test",
+    "test:coverage": "cd contracts && forge coverage --report summary --report lcov --no-match-coverage \"^(script|test)/\" && cd .. && node script/check-coverage.mjs",
     "demo:backup": "node script/demo/export-bid.mjs",
     "setup:local": "node script/setup-local.mjs",
-    "contracts:check-abi": "node script/check-contract-abi.mjs"
+    "contracts:check-abi": "node script/check-contract-abi.mjs",
+    "coverage:check": "node script/check-coverage.mjs"
   },
   "dependencies": {
     "@fontsource-variable/national-park": "5.3.0",

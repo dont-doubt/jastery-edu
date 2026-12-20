@@ -11,6 +11,7 @@ next-env.d.ts
 /contracts/cache/
 /contracts/broadcast/
 /contracts/dependencies/
+/contracts/lcov.info
 
 .idea/
 .DS_Store

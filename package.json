@@ -15,7 +15,8 @@
     "test": "node --test tests/*.test.mjs",
     "test:contracts": "cd contracts && forge test",
     "demo:backup": "node script/demo/export-bid.mjs",
-    "setup:local": "node script/setup-local.mjs"
+    "setup:local": "node script/setup-local.mjs",
+    "contracts:check-abi": "node script/check-contract-abi.mjs"
   },
   "dependencies": {
     "@fontsource-variable/national-park": "5.3.0",

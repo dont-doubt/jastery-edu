@@ -27,3 +27,7 @@ pnpm dev
 ```
 
 Setup writes the contract address to `.env.local` and creates demo lots. For transactions, connect a browser wallet to `http://127.0.0.1:8545` (chain ID 31337, ETH). Use Anvil accounts only with this local network.
+
+Run `pnpm test` for the client and demo scripts, and `pnpm test:contracts` for Solidity. `pnpm test:coverage` runs the contract tests with coverage and fails if total line coverage falls below 75%.
+
+Build with `pnpm build` and `cd contracts && forge build`.

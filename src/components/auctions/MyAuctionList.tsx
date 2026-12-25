@@ -15,7 +15,7 @@ type View = (typeof views)[number]
 
 function participationLabel({ auction, phase, seller, won, bidAmount }: MyAuction) {
   if (seller) {
-    if (!auction.finalized) return 'Your listing'
+    if (phase !== 'ended') return 'Your listing'
     return auction.winner === zeroAddress
       ? 'Unsold'
       : `Sold for ${formatEther(auction.winningBid)} ETH`
@@ -29,7 +29,6 @@ function MyAuctionRow({ entry }: { entry: MyAuction }) {
   const { auction, phase, seller, needsReveal, canClaim, claimable, needsAction } = entry
   const actions = []
   if (needsReveal) actions.push('Reveal bid')
-  if (phase === 'finalize') actions.push('Finalize auction')
   if (canClaim) actions.push(seller ? 'Reclaim NFT' : 'Claim NFT')
   if (claimable) actions.push(`Withdraw ${formatEther(claimable)} ETH`)
 

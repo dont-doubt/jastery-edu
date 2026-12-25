@@ -5,7 +5,8 @@ import { canClaimNft, getAuctionPhase, readAuctions, type Auction } from './read
 async function readParticipation(auction: Auction, account: Address) {
   const seller = isAddressEqual(auction.seller, account)
   const leading = isAddressEqual(auction.winner, account)
-  const won = auction.finalized && leading
+  const phase = getAuctionPhase(auction)
+  const won = phase === 'ended' && leading
   const contract = getAuctionContract()
   const query = {
     ...contract,
@@ -21,14 +22,13 @@ async function readParticipation(auction: Auction, account: Address) {
     bidAmount = bid.amount
   }
 
-  const phase = getAuctionPhase(auction)
-  const canWithdraw = auction.finalized && !won && (seller ? auction.proceeds : bidAmount) > 0n
+  const canWithdraw = phase === 'ended' && !won && (seller || bidAmount > 0n)
   const claimable = canWithdraw
     ? await publicClient.readContract({ ...query, functionName: 'claimableEth' })
     : 0n
   const canClaim = canClaimNft(auction, account)
   const needsReveal = phase === 'reveal' && !seller && !bidAmount
-  const needsAction = needsReveal || phase === 'finalize' || canClaim || claimable > 0n
+  const needsAction = needsReveal || canClaim || claimable > 0n
 
   return { auction, phase, seller, won, bidAmount, claimable, canClaim, needsReveal, needsAction }
 }
@@ -47,7 +47,7 @@ export async function readMyAuctions(account: Address) {
       return (
         Number(b.needsReveal) - Number(a.needsReveal) ||
         Number(b.needsAction) - Number(a.needsAction) ||
-        Number(a.auction.finalized) - Number(b.auction.finalized)
+        Number(a.phase === 'ended') - Number(b.phase === 'ended')
       )
     })
 }

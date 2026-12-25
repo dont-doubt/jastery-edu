@@ -129,18 +129,27 @@ contract JasteryAuction is ReentrancyGuard {
 
     function finalize(uint256 auctionId) external {
         Auction storage auction = auctionAt(auctionId);
-        if (block.timestamp < auction.revealEndsAt) revert WrongPhase();
         if (auction.finalized) revert AlreadyFinalized();
+        finalizeIfNeeded(auctionId, auction);
+    }
+
+    function sellerProceeds(Auction storage auction) private view returns (uint256) {
+        uint256 forfeitedBonds = (auction.commitmentCount - auction.revealCount) * bondAmount;
+        return auction.winningBid + forfeitedBonds;
+    }
+
+    function finalizeIfNeeded(uint256 auctionId, Auction storage auction) private {
+        if (auction.finalized) return;
+        if (block.timestamp < auction.revealEndsAt) revert WrongPhase();
 
         auction.finalized = true;
-        uint256 forfeitedBonds = (auction.commitmentCount - auction.revealCount) * bondAmount;
-        auction.proceeds = auction.winningBid + forfeitedBonds;
+        auction.proceeds = sellerProceeds(auction);
         emit AuctionFinalized(auctionId, auction.winner, auction.winningBid);
     }
 
     function claimNft(uint256 auctionId, address recipient) external nonReentrant {
         Auction storage auction = auctionAt(auctionId);
-        if (!auction.finalized) revert WrongPhase();
+        finalizeIfNeeded(auctionId, auction);
         address beneficiary = auction.winner == address(0) ? auction.seller : auction.winner;
         if (msg.sender != beneficiary) revert NotNftRecipient();
         if (auction.nftClaimed) revert NftAlreadyClaimed();
@@ -155,6 +164,7 @@ contract JasteryAuction is ReentrancyGuard {
         uint256 amount = claimableEth(auctionId, msg.sender);
         if (amount == 0) revert NothingToWithdraw();
 
+        finalizeIfNeeded(auctionId, auctionAt(auctionId));
         withdrawn[auctionId][msg.sender] = true;
         emit EthWithdrawn(auctionId, msg.sender, amount);
         (bool success,) = payable(msg.sender).call{value: amount}("");
@@ -163,8 +173,11 @@ contract JasteryAuction is ReentrancyGuard {
 
     function claimableEth(uint256 auctionId, address account) public view returns (uint256) {
         Auction storage auction = auctionAt(auctionId);
-        if (!auction.finalized || withdrawn[auctionId][account] || account == auction.winner) return 0;
-        if (account == auction.seller) return auction.proceeds;
+        if (
+            block.timestamp < auction.revealEndsAt || withdrawn[auctionId][account]
+                || account == auction.winner
+        ) return 0;
+        if (account == auction.seller) return auction.finalized ? auction.proceeds : sellerProceeds(auction);
         return bids[auctionId][account].amount;
     }
 

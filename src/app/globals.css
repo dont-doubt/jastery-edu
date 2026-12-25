@@ -24,8 +24,6 @@
   --color-bidding-wash: #b7f5a1;
   --color-reveal: #643711;
   --color-reveal-wash: #ffdda5;
-  --color-finalize: #214e42;
-  --color-finalize-wash: #bfe9da;
   --color-ended: #40544a;
   --color-ended-wash: #e4e9e3;
   --font-serif: Georgia, "Times New Roman", serif;
@@ -51,8 +49,6 @@
     --color-bidding-wash: #234524;
     --color-reveal: #ffd291;
     --color-reveal-wash: #4a331b;
-    --color-finalize: #98e3cf;
-    --color-finalize-wash: #1b4037;
     --color-ended: #c1cec6;
     --color-ended-wash: #303c35;
   }

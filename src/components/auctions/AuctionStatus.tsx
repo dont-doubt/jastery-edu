@@ -1,31 +1,27 @@
-import { CheckCircle, Clock, Key, Lock } from 'iconoir-react'
+import { CheckCircle, Key, Lock } from 'iconoir-react'
 import { phaseLabels } from '@/utils/auctions/auctionDisplay'
 import type { AuctionPhase } from '@/utils/auctions/readAuctions'
 
-const phaseIcons = { commit: Lock, reveal: Key, finalize: Clock, ended: CheckCircle }
+const phaseIcons = { commit: Lock, reveal: Key, ended: CheckCircle }
 const phaseBackground = {
   commit: 'bg-bidding-wash',
   reveal: 'bg-reveal-wash',
-  finalize: 'bg-finalize-wash',
   ended: 'bg-ended-wash',
 }
 const phaseColor = {
   commit: 'text-bidding',
   reveal: 'text-reveal',
-  finalize: 'text-finalize',
   ended: 'text-ended',
 }
 const phaseMarker = {
   commit: 'before:bg-accent-ink',
   reveal: 'before:bg-[#ad6c2c] dark:before:bg-reveal',
-  finalize: 'before:bg-[#368b71] dark:before:bg-finalize',
   ended: 'before:bg-muted',
 }
 
 export const phaseHeadingStyles = {
   commit: `${phaseColor.commit} ${phaseMarker.commit}`,
   reveal: `${phaseColor.reveal} ${phaseMarker.reveal}`,
-  finalize: `${phaseColor.finalize} ${phaseMarker.finalize}`,
   ended: `${phaseColor.ended} ${phaseMarker.ended}`,
 }
 

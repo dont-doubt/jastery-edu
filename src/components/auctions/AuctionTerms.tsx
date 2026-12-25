@@ -38,7 +38,6 @@ export default function AuctionTerms({
   const connectLabel = {
     commit: 'Connect to bid',
     reveal: 'Connect to reveal',
-    finalize: 'Connect to finalize',
     ended: 'Connect wallet to check claims',
   }[phase]
 
@@ -78,14 +77,11 @@ export default function AuctionTerms({
             </strong>
           </div>
         )}
-        {(phase === 'reveal' || phase === 'finalize') && auction.revealCount > 0n && (
+        {phase === 'reveal' && auction.revealCount > 0n && (
           <p className="text-[14px] text-muted wrap-anywhere">
             Highest revealed bid{' '}
             <strong className="text-ink">{formatEther(auction.winningBid)} ETH</strong>
           </p>
-        )}
-        {phase === 'finalize' && !sold && (
-          <p className="text-[14px] text-muted">No bids revealed</p>
         )}
         {phase === 'ended' && (
           <div className="grid gap-4 py-4">

@@ -52,17 +52,16 @@ export default function AuctionsCatalog() {
   const terms = normalizeSearch(query).match(/[\p{L}\p{N}]+/gu) ?? []
   const searching = terms.length > 0
   const auctions = data?.filter((auction) => {
-    if (auction.finalized !== (view === 'completed')) return false
+    if ((getAuctionPhase(auction) === 'ended') !== (view === 'completed')) return false
     if (!searching) return true
     const text = normalizeSearch(`${auction.nft.name} ${auction.nft.description ?? ''}`)
     return terms.every((term) => text.includes(term))
   })
   const featuredPool =
     !searching && view === 'active'
-      ? (auctions?.filter((auction) => {
-          const phase = getAuctionPhase(auction)
-          return phaseFilter === 'all' ? phase !== 'finalize' : phase === phaseFilter
-        }) ?? [])
+      ? (auctions?.filter(
+          (auction) => phaseFilter === 'all' || getAuctionPhase(auction) === phaseFilter,
+        ) ?? [])
       : []
   const staticFeatured = !searching && view === 'completed' ? auctions?.[0] : undefined
   const listedAuctions = staticFeatured ? auctions?.slice(1) : auctions

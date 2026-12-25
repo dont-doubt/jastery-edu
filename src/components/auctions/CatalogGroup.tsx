@@ -11,7 +11,6 @@ import { phaseHeadingStyles } from './AuctionStatus'
 const previewSize: Record<AuctionPhase, number> = {
   commit: 5,
   reveal: 3,
-  finalize: 2,
   ended: 6,
 }
 

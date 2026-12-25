@@ -125,18 +125,17 @@ async function readAuction(
 }
 
 export type Auction = Awaited<ReturnType<typeof readAuction>>
-export type AuctionPhase = 'commit' | 'reveal' | 'finalize' | 'ended'
+export type AuctionPhase = 'commit' | 'reveal' | 'ended'
 export type LotNft = Nft
 
 export function canClaimNft(auction: Auction, account: Address) {
-  if (!auction.finalized || auction.nftClaimed) return false
+  if (auction.nftClaimed || getAuctionPhase(auction) !== 'ended') return false
   const recipient = auction.winner === zeroAddress ? auction.seller : auction.winner
   return isAddressEqual(recipient, account)
 }
 
 export function getAuctionPhase(auction: Auction): AuctionPhase {
-  if (auction.finalized) return 'ended'
-  if (auction.timestamp >= auction.revealEndsAt) return 'finalize'
+  if (auction.timestamp >= auction.revealEndsAt) return 'ended'
   if (auction.timestamp >= auction.biddingEndsAt) return 'reveal'
   return 'commit'
 }
@@ -150,7 +149,7 @@ export function nextAuctionPoll(auctions: Auction[], interval = 12_000) {
   const now = performance.now()
   let delay = interval
   for (const auction of auctions) {
-    if (auction.finalized || auction.timestamp >= auction.revealEndsAt) continue
+    if (getAuctionPhase(auction) === 'ended') continue
     const remaining = auctionDeadline(auction) - now
     if (remaining > 0) delay = Math.min(delay, Math.ceil(remaining) + 50)
   }

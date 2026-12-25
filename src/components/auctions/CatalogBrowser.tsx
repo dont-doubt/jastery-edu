@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { getAuctionPhase, type Auction } from '@/utils/auctions/readAuctions'
 import CatalogGroup from './CatalogGroup'
 
-const activePhases = ['commit', 'reveal', 'finalize'] as const
+const activePhases = ['commit', 'reveal'] as const
 const filterRow = 'grid grid-cols-[58px_minmax(0,1fr)] items-baseline gap-14'
 const filterButton =
   'min-h-34 py-4 text-[14px] font-medium leading-[1.3] text-muted hover:text-ink aria-pressed:text-ink aria-pressed:underline aria-pressed:decoration-accent-ink aria-pressed:decoration-2 aria-pressed:underline-offset-4'
@@ -12,7 +12,6 @@ const phaseFilters = [
   { value: 'all', label: 'All' },
   { value: 'commit', label: 'Bidding' },
   { value: 'reveal', label: 'Reveal' },
-  { value: 'finalize', label: 'Finalize' },
 ] as const
 export type PhaseFilter = (typeof phaseFilters)[number]['value']
 

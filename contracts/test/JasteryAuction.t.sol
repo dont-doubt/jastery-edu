@@ -131,7 +131,7 @@ contract JasteryAuctionTest is Test {
 
     function test_SellerReclaimsNftWhenNobodyReveals() public {
         _commit(alice, 0.7 ether, ALICE_SALT);
-        _finalize();
+        vm.warp(auction.getAuction(auctionId).revealEndsAt);
 
         assertEq(auction.getAuction(auctionId).winner, address(0));
         assertEq(auction.claimableEth(auctionId, seller), BOND);
@@ -141,8 +141,60 @@ contract JasteryAuctionTest is Test {
         assertEq(collection.ownerOf(tokenId), seller);
     }
 
+    function test_WinnerCanClaimAtRevealDeadline() public {
+        _commit(alice, 0.7 ether, ALICE_SALT);
+        vm.warp(auction.getAuction(auctionId).biddingEndsAt);
+        _reveal(alice, 0.7 ether, ALICE_SALT);
+        vm.warp(auction.getAuction(auctionId).revealEndsAt);
+
+        assertFalse(auction.getAuction(auctionId).finalized);
+        assertEq(auction.claimableEth(auctionId, seller), 0.7 ether);
+        vm.prank(alice);
+        auction.claimNft(auctionId, alice);
+        assertTrue(auction.getAuction(auctionId).finalized);
+        assertEq(collection.ownerOf(tokenId), alice);
+
+        vm.prank(seller);
+        auction.withdraw(auctionId);
+        assertEq(seller.balance, 0.7 ether);
+    }
+
+    function test_SellerCanWithdrawBeforeWinnerClaims() public {
+        _commit(alice, 0.7 ether, ALICE_SALT);
+        _commit(bob, 0.3 ether, BOB_SALT);
+        vm.warp(auction.getAuction(auctionId).biddingEndsAt);
+        _reveal(alice, 0.7 ether, ALICE_SALT);
+        vm.warp(auction.getAuction(auctionId).revealEndsAt);
+
+        assertEq(auction.claimableEth(auctionId, seller), 0.7 ether + BOND);
+        vm.prank(seller);
+        auction.withdraw(auctionId);
+        assertEq(seller.balance, 0.7 ether + BOND);
+        assertTrue(auction.getAuction(auctionId).finalized);
+        assertEq(auction.claimableEth(auctionId, seller), 0);
+
+        vm.prank(alice);
+        auction.claimNft(auctionId, alice);
+        assertEq(collection.ownerOf(tokenId), alice);
+    }
+
+    function test_LosingBidderCanWithdrawFirst() public {
+        _commit(alice, 0.7 ether, ALICE_SALT);
+        _commit(bob, 0.3 ether, BOB_SALT);
+        vm.warp(auction.getAuction(auctionId).biddingEndsAt);
+        _reveal(alice, 0.7 ether, ALICE_SALT);
+        _reveal(bob, 0.3 ether, BOB_SALT);
+        vm.warp(auction.getAuction(auctionId).revealEndsAt);
+
+        vm.prank(bob);
+        auction.withdraw(auctionId);
+        assertEq(bob.balance, 10 ether);
+        assertEq(auction.getAuction(auctionId).proceeds, 0.7 ether);
+        assertEq(auction.claimableEth(auctionId, alice), 0);
+    }
+
     function test_EmptyAuctionReturnsNftWithoutProceeds() public {
-        _finalize();
+        vm.warp(auction.getAuction(auctionId).revealEndsAt);
 
         assertEq(auction.claimableEth(auctionId, seller), 0);
         vm.prank(seller);

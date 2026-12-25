@@ -1,6 +1,6 @@
 'use client'
 
-import { CheckCircle, Coins, MediaImage } from 'iconoir-react'
+import { Coins, MediaImage } from 'iconoir-react'
 import { encodeFunctionData, formatEther, zeroAddress, type Address } from 'viem'
 import { getAuctionContract } from '@/utils/auctions/contracts'
 import { canClaimNft, type AuctionDetails } from '@/utils/auctions/readAuctions'
@@ -23,7 +23,7 @@ export default function AuctionSettlement({
   const { blocked, busy, record, run } = transaction
   const canClaim = canClaimNft(auction, account)
 
-  async function submit(action: 'finalize' | 'claimNft' | 'withdraw') {
+  async function submit(action: 'claimNft' | 'withdraw') {
     await run(async () => {
       const { address, abi } = getAuctionContract()
       const data =
@@ -34,22 +34,12 @@ export default function AuctionSettlement({
     })
   }
 
-  if (auction.finalized && !canClaim && !claimable && !record && !busy) {
+  if (!canClaim && !claimable && !record && !busy) {
     return <p className="text-[13px] text-muted">Nothing to claim or withdraw</p>
   }
 
   return (
     <div className={actionPanel}>
-      {!auction.finalized && (
-        <button
-          className={`${primaryButton} min-h-46! w-full`}
-          disabled={blocked}
-          onClick={() => void submit('finalize')}
-        >
-          <CheckCircle width={18} height={18} aria-hidden />
-          {busy === 'sending' ? 'Confirm in wallet' : 'Finalize auction'}
-        </button>
-      )}
       {canClaim && (
         <button
           className={`${primaryButton} min-h-46! w-full`}
@@ -60,7 +50,7 @@ export default function AuctionSettlement({
           {auction.winner === zeroAddress ? 'Reclaim NFT' : 'Claim NFT'}
         </button>
       )}
-      {auction.finalized && claimable > 0n && (
+      {claimable > 0n && (
         <button
           className={`${outlineButton} min-h-46! w-full`}
           disabled={blocked}
@@ -70,7 +60,7 @@ export default function AuctionSettlement({
           <span className="wrap-anywhere">Withdraw {formatEther(claimable)} ETH</span>
         </button>
       )}
-      {busy === 'sending' && auction.finalized && (
+      {busy === 'sending' && (
         <p className="text-[13px] text-muted" role="status">
           Confirm in your wallet
         </p>

@@ -2,6 +2,8 @@
 
 A sealed-bid NFT auction built with Next.js, viem and Solidity. Everyone pays the same 0.05 ETH bond. Bidders reveal their amounts later and pay the difference.
 
+Once the reveal window closes, the winner can claim the NFT and the seller and losing bidders can withdraw ETH in any order. If nobody reveals a bid, the seller can reclaim the NFT. The first claim or withdrawal finalizes the auction. Anyone can still call `finalize` separately.
+
 ## Run locally
 
 Install Node.js 24+, pnpm 12 and [Foundry](https://getfoundry.sh/introduction/installation/). From the project root, run these commands once.
